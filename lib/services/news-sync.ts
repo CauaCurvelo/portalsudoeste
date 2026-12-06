@@ -545,7 +545,7 @@ export async function runRegionalNewsSync(options?: {
                     image_url: externalImageUrl,
                     tags: Array.isArray(ai.tags) ? ai.tags.slice(0, 5) : [],
                     featured: false,
-                    author: "Redação Portal (Auto)",
+                    author: "Redação Portal",
                     date: new Date().toISOString(),
                     views: 0,
                 },
