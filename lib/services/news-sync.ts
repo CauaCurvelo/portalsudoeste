@@ -9,11 +9,14 @@ export interface RssItem {
     pubDate: string
     source: string
     description: string
+    contentEncoded: string
+    imageFromRss: string | null
     regionHint: string
 }
 
 interface AiArticleResult {
     relevant: boolean
+    duplicate: boolean
     title: string
     summary: string
     content: string
@@ -27,23 +30,47 @@ export interface SyncNewsResult {
     added: number
     skipped: number
     errors: string[]
-    items: Array<{ id: number; title: string; city: string; category: string }>
+    items: Array<{ id: number; title: string; city: string; category: string; hasImage: boolean }>
 }
 
-const RSS_FEEDS: Array<{ url: string; regionHint: string }> = [
+interface FeedConfig {
+    url: string
+    sourceName: string
+    regionHint: string
+    requireRegionalKeyword?: boolean
+}
+
+const RSS_FEEDS: FeedConfig[] = [
     {
-        url: "https://news.google.com/rss/search?q=%22Po%C3%A7%C3%B5es%22+Bahia+when:2d&hl=pt-BR&gl=BR&ceid=BR:pt-419",
-        regionHint: "Poções",
-    },
-    {
-        url: "https://news.google.com/rss/search?q=%22Vit%C3%B3ria+da+Conquista%22+when:1d&hl=pt-BR&gl=BR&ceid=BR:pt-419",
+        url: "https://www.blogdoanderson.com/feed/",
+        sourceName: "Blog do Anderson",
         regionHint: "Vitória da Conquista",
     },
     {
-        url: "https://news.google.com/rss/search?q=(%22Sudoeste+da+Bahia%22+OR+%22Jequi%C3%A9%22+OR+%22Brumado%22+OR+%22Itapetinga%22+OR+%22Barra+do+Cho%C3%A7a%22+OR+%22Planalto%22)+Bahia+when:1d&hl=pt-BR&gl=BR&ceid=BR:pt-419",
+        url: "https://www.blogdorodrigoferraz.com.br/feed/",
+        sourceName: "Blog do Rodrigo Ferraz",
+        regionHint: "Vitória da Conquista",
+    },
+    {
+        url: "https://acheisudoeste.com.br/feed/",
+        sourceName: "Achei Sudoeste",
         regionHint: "Sudoeste da Bahia",
     },
+    {
+        url: "https://www.sudoestedigital.com.br/feed/",
+        sourceName: "Sudoeste Digital",
+        regionHint: "Vitória da Conquista",
+    },
+    {
+        url: "https://g1.globo.com/rss/g1/ba/bahia/",
+        sourceName: "G1 Bahia",
+        regionHint: "Sudoeste da Bahia",
+        requireRegionalKeyword: true,
+    },
 ]
+
+const REGIONAL_KEYWORDS_REGEX =
+    /\b(po[çc][õo]es|vit[oó]ria da conquista|conquista|sudoeste|jequi[eé]|brumado|itapetinga|planalto|barra do cho[çc]a|mirante|caetanos|boa nova|manoel vitorino|anag[eé]|candido sales|c[aâ]ndido sales|guanambi|livramen|macau|ibiassuc[eê]|conquista)\b/i
 
 function decodeXmlEntities(text: string): string {
     return text
@@ -52,7 +79,9 @@ function decodeXmlEntities(text: string): string {
         .replace(/&lt;/g, "<")
         .replace(/&gt;/g, ">")
         .replace(/&quot;/g, '"')
-        .replace(/&#39;|&apos;/g, "'")
+        .replace(/&#39;|&apos;|&#039;/g, "'")
+        .replace(/&#8220;|&#8221;/g, '"')
+        .replace(/&#8216;|&#8217;/g, "'")
         .replace(/&nbsp;/g, " ")
         .replace(/<[^>]+>/g, " ")
         .replace(/\s+/g, " ")
@@ -60,35 +89,61 @@ function decodeXmlEntities(text: string): string {
 }
 
 function extractTag(xml: string, tag: string): string {
-    const regex = new RegExp(`<${tag}[^>]*>([\\s\\S]*?)<\\/${tag}>`, "i")
+    const escaped = tag.replace(":", "\\:")
+    const regex = new RegExp(`<${escaped}[^>]*>([\\s\\S]*?)<\\/${escaped}>`, "i")
     const match = xml.match(regex)
     return match ? match[1].trim() : ""
 }
 
-function parseRssXml(xml: string, regionHint: string): RssItem[] {
+function extractImageFromRawXml(rawItem: string): string | null {
+    // 1. <media:content url="..."> ou <enclosure url="...">
+    const mediaMatch =
+        rawItem.match(/<(?:media:content|enclosure)[^>]+url=["']([^"']+)["']/i) ||
+        rawItem.match(/<media:thumbnail[^>]+url=["']([^"']+)["']/i)
+    if (mediaMatch?.[1]?.startsWith("http")) {
+        return mediaMatch[1]
+    }
+
+    // 2. <img src="..."> dentro de description ou content:encoded
+    const imgMatch = rawItem.match(/<img[^>]+src=["']([^"']+)["']/i)
+    if (imgMatch?.[1]?.startsWith("http")) {
+        return imgMatch[1]
+    }
+
+    return null
+}
+
+function parseRssXml(xml: string, feed: FeedConfig): RssItem[] {
     const items: RssItem[] = []
     const itemMatches = xml.match(/<item>([\s\S]*?)<\/item>/gi) || []
 
     for (const rawItem of itemMatches) {
-        const rawTitle = decodeXmlEntities(extractTag(rawItem, "title"))
+        const title = decodeXmlEntities(extractTag(rawItem, "title"))
         const link = extractTag(rawItem, "link").replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, "$1").trim()
         const pubDate = extractTag(rawItem, "pubDate")
-        const source = decodeXmlEntities(extractTag(rawItem, "source")) || "Imprensa Regional"
         const description = decodeXmlEntities(extractTag(rawItem, "description"))
+        const contentEncoded = decodeXmlEntities(extractTag(rawItem, "content:encoded"))
+        const imageFromRss = extractImageFromRawXml(rawItem)
 
-        // Google News coloca " - Nome do Veículo" no fim do título
-        const cleanTitle = rawTitle.replace(/\s+-\s+[^-]+$/, "").trim() || rawTitle
+        if (!title || !link) continue
 
-        if (cleanTitle && link) {
-            items.push({
-                title: cleanTitle,
-                link,
-                pubDate,
-                source,
-                description,
-                regionHint,
-            })
+        if (feed.requireRegionalKeyword) {
+            const combined = `${title} ${description} ${contentEncoded}`
+            if (!REGIONAL_KEYWORDS_REGEX.test(combined)) {
+                continue
+            }
         }
+
+        items.push({
+            title,
+            link,
+            pubDate,
+            source: feed.sourceName,
+            description,
+            contentEncoded,
+            imageFromRss,
+            regionHint: feed.regionHint,
+        })
     }
 
     return items
@@ -120,7 +175,7 @@ function isSimilarTitle(title: string, existingSets: Set<string>[]): boolean {
         }
         const union = target.size + existing.size - intersection
         const jaccard = union > 0 ? intersection / union : 0
-        if (jaccard >= 0.45 || intersection >= Math.min(4, target.size)) {
+        if (jaccard >= 0.4 || intersection >= Math.min(4, target.size)) {
             return true
         }
     }
@@ -135,7 +190,7 @@ async function fetchWithTimeout(url: string, timeoutMs = 6000): Promise<Response
             signal: controller.signal,
             redirect: "follow",
             headers: {
-                "User-Agent": "Mozilla/5.0 (compatible; PortalDoSudoesteBot/1.0)",
+                "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36",
                 Accept: "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
             },
         })
@@ -144,46 +199,59 @@ async function fetchWithTimeout(url: string, timeoutMs = 6000): Promise<Response
     }
 }
 
-async function extractArticleDetails(url: string): Promise<{ text: string; imageUrl: string | null; finalUrl: string }> {
+async function extractArticleDetails(item: RssItem): Promise<{ text: string; imageUrl: string | null }> {
+    let text = item.contentEncoded.length > item.description.length
+        ? item.contentEncoded
+        : item.description
+    let imageUrl = item.imageFromRss
+
+    // Se já temos texto longo e imagem do RSS, não precisa fazer fetch extra na página
+    if (text.length > 500 && imageUrl) {
+        return { text, imageUrl }
+    }
+
     try {
-        const res = await fetchWithTimeout(url, 6000)
-        const finalUrl = res.url || url
-        if (!res.ok) return { text: "", imageUrl: null, finalUrl }
+        const res = await fetchWithTimeout(item.link, 6000)
+        if (!res.ok) return { text, imageUrl }
 
         const contentType = res.headers.get("content-type") || ""
-        if (!contentType.includes("text/html")) {
-            return { text: "", imageUrl: null, finalUrl }
-        }
+        if (!contentType.includes("text/html")) return { text, imageUrl }
 
         const html = await res.text()
 
-        // Ignorar página intermediária do Google News caso não redirecione via HTTP
-        if (finalUrl.includes("news.google.com")) {
-            return { text: "", imageUrl: null, finalUrl }
+        if (!imageUrl) {
+            const ogImageMatch =
+                html.match(/<meta[^>]+property=["']og:image["'][^>]+content=["']([^"']+)["']/i) ||
+                html.match(/<meta[^>]+content=["']([^"']+)["'][^>]+property=["']og:image["']/i) ||
+                html.match(/<meta[^>]+name=["']twitter:image["'][^>]+content=["']([^"']+)["']/i)
+            if (ogImageMatch?.[1]?.startsWith("http")) {
+                imageUrl = ogImageMatch[1]
+            }
         }
 
-        const ogImageMatch =
-            html.match(/<meta[^>]+property=["']og:image["'][^>]+content=["']([^"']+)["']/i) ||
-            html.match(/<meta[^>]+content=["']([^"']+)["'][^>]+property=["']og:image["']/i)
-        const imageUrl = ogImageMatch?.[1]?.startsWith("http") ? ogImageMatch[1] : null
+        if (text.length < 400) {
+            const paragraphs = Array.from(html.matchAll(/<p[^>]*>([\s\S]*?)<\/p>/gi))
+                .map((m) => decodeXmlEntities(m[1]))
+                .filter((p) => p.length > 45 && !/cookie|pol[ií]tica de privacidade|assinante|cadastre-se|leia tamb[eé]m/i.test(p))
+                .slice(0, 12)
 
-        // Extrair parágrafos relevantes
-        const paragraphs = Array.from(html.matchAll(/<p[^>]*>([\s\S]*?)<\/p>/gi))
-            .map((m) => decodeXmlEntities(m[1]))
-            .filter((p) => p.length > 45 && !/cookie|pol[ií]tica de privacidade|assinante|cadastre-se/i.test(p))
-            .slice(0, 10)
-
-        return {
-            text: paragraphs.join("\n\n"),
-            imageUrl,
-            finalUrl,
+            const pageText = paragraphs.join("\n\n")
+            if (pageText.length > text.length) {
+                text = pageText
+            }
         }
+
+        return { text, imageUrl }
     } catch {
-        return { text: "", imageUrl: null, finalUrl: url }
+        return { text, imageUrl }
     }
 }
 
-async function rewriteWithGemini(item: RssItem, extractedText: string): Promise<AiArticleResult | null> {
+async function rewriteWithGemini(
+    item: RssItem,
+    extractedText: string,
+    recentTitles: string[]
+): Promise<AiArticleResult | null> {
     const apiKey = process.env.GEMINI_API_KEY
     if (!apiKey) {
         throw new Error("GEMINI_API_KEY não configurada.")
@@ -192,26 +260,33 @@ async function rewriteWithGemini(item: RssItem, extractedText: string): Promise<
     const categoriesList = SITE_CONFIG.categories.join(", ")
     const citiesList = SITE_CONFIG.cities.join(", ")
 
-    const sourceMaterial = extractedText.length > 120
-        ? extractedText.slice(0, 4500)
-        : `${item.title}. ${item.description}`
+    const recentContext = recentTitles
+        .slice(0, 20)
+        .map((t, i) => `${i + 1}. ${t.replace(/^\[RASCUNHO\]\s*/i, "")}`)
+        .join("\n")
 
-    const prompt = `Você é editor-chefe do portal de notícias "Portal do Sudoeste" (Poções e Sudoeste da Bahia).
-Analise a notícia abaixo e retorne APENAS um JSON válido com os campos:
-- "relevant": boolean (true se for uma notícia jornalística real relevante para Poções, Vitória da Conquista ou região Sudoeste da Bahia; false para anúncios, horóscopos, ou notícias sem relação regional).
-- "title": string (manchete jornalística clara em português, sem caixa alta total).
-- "summary": string (resumo objetivo em 1 ou 2 frases, máximo 200 caracteres).
-- "content": string (matéria reescrita em HTML limpo usando apenas <p> e <h2> se necessário, em tom jornalístico imparcial. NUNCA invente fatos, datas, nomes ou números que não estejam no texto original. Termine com: <p><em>Com informações de ${item.source}.</em></p>).
-- "category": string (escolha exatamente uma entre: ${categoriesList}).
-- "city": string (escolha a cidade principal da notícia entre: ${citiesList}, ou o nome da cidade baiana citada, ou "Região").
-- "tags": array de 3 a 5 strings curtas.
+    const prompt = `Você é editor-chefe do portal "Portal do Sudoeste" (Poções, Vitória da Conquista e Sudoeste da Bahia).
 
-Dados coletados:
-Região monitorada: ${item.regionHint}
+Analise a notícia coletada abaixo e compare com as manchetes já existentes no portal.
+
+Manchetes já existentes no portal (NÃO repita o mesmo fato/assunto):
+${recentContext}
+
+Regras:
+1. "relevant": true apenas se for notícia jornalística real de interesse para Poções, Vitória da Conquista ou Sudoeste da Bahia. Marque false para publicidade, sorteio, horóscopo ou notícia sem relação com a região.
+2. "duplicate": true se tratar do MESMO fato/ocorrência de alguma das manchetes já existentes acima (mesmo que escrita com outras palavras).
+3. "title": manchete jornalística clara e objetiva em português (sem caixa alta total).
+4. "summary": resumo objetivo em 1 ou 2 frases (máximo 200 caracteres).
+5. "content": matéria bem redigida em HTML limpo usando <p> e <h2> (se necessário), em tom jornalístico imparcial. NUNCA invente fatos, datas, nomes ou números que não estejam no texto original. Termine com: <p><em>Com informações de ${item.source}.</em></p>
+6. "category": escolha exatamente uma entre: ${categoriesList}.
+7. "city": escolha a cidade principal da notícia entre: ${citiesList}, ou outra cidade baiana citada, ou "Região".
+8. "tags": 3 a 5 palavras-chave curtas.
+
+Notícia coletada:
 Fonte: ${item.source}
 Título original: ${item.title}
-Texto/Resumo disponível:
-${sourceMaterial}`
+Texto completo disponível:
+${extractedText.slice(0, 5000)}`
 
     const response = await fetch(
         `https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent?key=${apiKey}`,
@@ -222,7 +297,21 @@ ${sourceMaterial}`
                 contents: [{ parts: [{ text: prompt }] }],
                 generationConfig: {
                     responseMimeType: "application/json",
-                    temperature: 0.3,
+                    temperature: 0.2,
+                    responseSchema: {
+                        type: "OBJECT",
+                        properties: {
+                            relevant: { type: "BOOLEAN" },
+                            duplicate: { type: "BOOLEAN" },
+                            title: { type: "STRING" },
+                            summary: { type: "STRING" },
+                            content: { type: "STRING" },
+                            category: { type: "STRING" },
+                            city: { type: "STRING" },
+                            tags: { type: "ARRAY", items: { type: "STRING" } },
+                        },
+                        required: ["relevant", "duplicate", "title", "summary", "content", "category", "city", "tags"],
+                    },
                 },
             }),
         }
@@ -249,7 +338,7 @@ async function uploadRemoteImage(
     if (!imageUrl || !imageUrl.startsWith("http")) return null
 
     try {
-        const res = await fetchWithTimeout(imageUrl, 5000)
+        const res = await fetchWithTimeout(imageUrl, 6000)
         if (!res.ok) return null
 
         const contentType = res.headers.get("content-type") || "image/jpeg"
@@ -289,32 +378,36 @@ export async function runRegionalNewsSync(options?: {
         items: [],
     }
 
-    // 1. Buscar títulos recentes para deduplicação
+    // 1. Buscar títulos recentes para deduplicação léxica e semântica
     const { data: recentPosts } = await supabase
         .from("posts")
         .select("id, title")
         .order("id", { ascending: false })
         .limit(150)
 
-    const existingTitleSets = (recentPosts || []).map((p) => normalizeWords(p.title || ""))
+    const recentTitles = (recentPosts || []).map((p) => p.title || "")
+    const existingTitleSets = recentTitles.map((t) => normalizeWords(t))
     let currentId = recentPosts && recentPosts.length > 0 ? recentPosts[0].id : 0
 
-    // 2. Coletar itens de todos os feeds RSS
-    const allItems: RssItem[] = []
-    for (const feed of RSS_FEEDS) {
-        try {
-            const res = await fetchWithTimeout(feed.url, 6000)
-            if (!res.ok) {
-                result.errors.push(`Feed ${feed.regionHint} retornou HTTP ${res.status}`)
-                continue
+    // 2. Coletar itens em paralelo de todos os feeds regionais diretos
+    const feedResults = await Promise.all(
+        RSS_FEEDS.map(async (feed) => {
+            try {
+                const res = await fetchWithTimeout(feed.url, 6000)
+                if (!res.ok) {
+                    result.errors.push(`Feed ${feed.sourceName} retornou HTTP ${res.status}`)
+                    return []
+                }
+                const xml = await res.text()
+                return parseRssXml(xml, feed).slice(0, 6)
+            } catch (err: any) {
+                result.errors.push(`Erro ao ler feed ${feed.sourceName}: ${err.message}`)
+                return []
             }
-            const xml = await res.text()
-            const parsed = parseRssXml(xml, feed.regionHint)
-            allItems.push(...parsed.slice(0, 8))
-        } catch (err: any) {
-            result.errors.push(`Erro ao ler feed ${feed.regionHint}: ${err.message}`)
-        }
-    }
+        })
+    )
+
+    const allItems = feedResults.flat()
 
     // Ordenar do mais recente para o mais antigo
     allItems.sort((a, b) => {
@@ -334,15 +427,19 @@ export async function runRegionalNewsSync(options?: {
         }
 
         try {
-            const details = await extractArticleDetails(item.link)
-            const ai = await rewriteWithGemini(item, details.text)
-
-            if (!ai || !ai.relevant) {
+            const details = await extractArticleDetails(item)
+            if (details.text.length < 150) {
                 result.skipped++
                 continue
             }
 
-            // Checar similaridade também com o título gerado pela IA
+            const ai = await rewriteWithGemini(item, details.text, recentTitles)
+
+            if (!ai || !ai.relevant || ai.duplicate) {
+                result.skipped++
+                continue
+            }
+
             if (isSimilarTitle(ai.title, existingTitleSets)) {
                 result.skipped++
                 continue
@@ -381,6 +478,7 @@ export async function runRegionalNewsSync(options?: {
                 continue
             }
 
+            recentTitles.unshift(ai.title)
             existingTitleSets.push(normalizeWords(ai.title))
             result.added++
             result.items.push({
@@ -388,6 +486,7 @@ export async function runRegionalNewsSync(options?: {
                 title: finalTitle,
                 city: ai.city || item.regionHint,
                 category: validCategory,
+                hasImage: !!storedImage,
             })
         } catch (err: any) {
             result.errors.push(`Erro ao processar "${item.title}": ${err.message}`)
