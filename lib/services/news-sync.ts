@@ -262,7 +262,13 @@ async function extractArticleDetails(item: RssItem): Promise<{ text: string; ima
 
         const paragraphs = Array.from(htmlScope.matchAll(/<p[^>]*>([\s\S]*?)<\/p>/gi))
             .map((m) => decodeXmlEntities(m[1]))
-            .filter((p) => p.length > 25 && !/cookie|pol[ií]tica de privacidade|assinante|cadastre-se|leia tamb[eé]m|compartilhe|whatsapp|siga o/i.test(p))
+            .filter(
+                (p) =>
+                    p.length > 25 &&
+                    !/cookie|pol[ií]tica de privacidade|assinante|cadastre-se|leia tamb[eé]m|compartilhe|clique aqui para cancelar|acompanhe o .* no google|fonte preferida/i.test(p)
+            )
+            .map((p) => p.replace(/Acompanhe mais registros e informa[çc][õo]es do[\s\S]*$/i, "").trim())
+            .filter((p) => p.length > 25)
             .slice(0, 30)
 
         const pageText = paragraphs.join("\n\n")
@@ -306,11 +312,10 @@ Regras:
 2. "duplicate": true se tratar do MESMO fato/ocorrência de alguma das manchetes já existentes acima (mesmo que escrita com outras palavras).
 3. "title": manchete jornalística direta e informativa em português, com verbo ativo e sem caixa alta total.
 4. "summary": resumo objetivo em 1 ou 2 frases (máximo 200 caracteres).
-5. "content": matéria jornalística COMPLETA e detalhada em HTML limpo usando <p> (e <h2> se tiver mais de 4 parágrafos). Escreva entre 4 e 6 parágrafos bem desenvolvidos (buscando 1.200 a 2.200 caracteres no total):
-   - 1º parágrafo: lide completo (o quê, quem, onde, quando, por quê).
-   - Parágrafos seguintes: explore TODOS os detalhes, contextos, números, locais, falas/citações e desdobramentos presentes no texto original.
-   - NÃO faça textos curtos ou rasos de 1-2 parágrafos se houver informação no original.
-   - NUNCA invente fatos, datas, nomes ou números que não estejam no texto original.
+5. "content": reescreva a matéria em HTML limpo usando apenas <p> (e <h2> se tiver mais de 4 parágrafos), seguindo ESTAS REGRAS RÍGIDAS DE FIDELIDADE:
+   - Divida em 2 a 5 parágrafos proporcionais aos fatos do texto original (sem encher linguiça se a nota original for curta).
+   - PRESERVE OBRIGATORIAMENTE todos os nomes próprios, ruas, bairros, siglas e órgãos citados no original (ex: 7º BBM, 77ª CIPM, DPT, IML, Samu, prefeituras, delegacias, etc.).
+   - PROIBIDO inventar ou supor órgãos, serviços de socorro (como Samu, Bombeiros ou Polícia se não estiverem escritos no original), adjetivos dramáticos ou fatos ausentes no texto.
    - NÃO inclua o crédito da fonte dentro do campo content (o sistema adicionará automaticamente ao final).
 6. "category": escolha exatamente uma entre: ${categoriesList}.
 7. "city": identifique com precisão a cidade onde o fato ocorreu (ex: Poções, Vitória da Conquista, Jequié, Planalto, Brumado, Itapetinga, Barra do Choça, Mirante, Encruzilhada, Maiquinique, etc.). Só use "Região" se envolver múltiplas cidades sem foco único.
@@ -331,7 +336,7 @@ ${extractedText.slice(0, 8000)}`
                 contents: [{ parts: [{ text: prompt }] }],
                 generationConfig: {
                     responseMimeType: "application/json",
-                    temperature: 0.2,
+                    temperature: 0.1,
                     responseSchema: {
                         type: "OBJECT",
                         properties: {
