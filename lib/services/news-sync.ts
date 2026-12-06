@@ -255,13 +255,15 @@ async function extractArticleDetails(item: RssItem): Promise<{ text: string; ima
             }
         }
 
-        const articleMatch = html.match(/<article[^>]*>([\s\S]*?)<\/article>/i)
+        const articleMatch =
+            html.match(/<article[^>]*>([\s\S]*?)<\/article>/i) ||
+            html.match(/<main[^>]*>([\s\S]*?)<\/main>/i)
         const htmlScope = articleMatch ? articleMatch[1] : html
 
         const paragraphs = Array.from(htmlScope.matchAll(/<p[^>]*>([\s\S]*?)<\/p>/gi))
             .map((m) => decodeXmlEntities(m[1]))
-            .filter((p) => p.length > 35 && !/cookie|pol[ií]tica de privacidade|assinante|cadastre-se|leia tamb[eé]m|compartilhe|whatsapp/i.test(p))
-            .slice(0, 20)
+            .filter((p) => p.length > 25 && !/cookie|pol[ií]tica de privacidade|assinante|cadastre-se|leia tamb[eé]m|compartilhe|whatsapp|siga o/i.test(p))
+            .slice(0, 30)
 
         const pageText = paragraphs.join("\n\n")
         if (pageText.length > text.length) {
@@ -304,7 +306,12 @@ Regras:
 2. "duplicate": true se tratar do MESMO fato/ocorrência de alguma das manchetes já existentes acima (mesmo que escrita com outras palavras).
 3. "title": manchete jornalística direta e informativa em português, com verbo ativo e sem caixa alta total.
 4. "summary": resumo objetivo em 1 ou 2 frases (máximo 200 caracteres).
-5. "content": matéria jornalística completa em HTML limpo usando <p> (e <h2> apenas se houver mais de 4 parágrafos). Estruture com: 1º parágrafo (lide completo: o quê, quem, onde, quando), seguido de 2 a 4 parágrafos desenvolvendo todos os detalhes, contexto, declarações e desdobramentos presentes no texto original. NÃO resuma em um único parágrafo. NUNCA invente fatos, datas, nomes ou números que não estejam no texto original. Termine com: <p><em>Com informações de ${item.source}.</em></p>
+5. "content": matéria jornalística COMPLETA e detalhada em HTML limpo usando <p> (e <h2> se tiver mais de 4 parágrafos). Escreva entre 4 e 6 parágrafos bem desenvolvidos (buscando 1.200 a 2.200 caracteres no total):
+   - 1º parágrafo: lide completo (o quê, quem, onde, quando, por quê).
+   - Parágrafos seguintes: explore TODOS os detalhes, contextos, números, locais, falas/citações e desdobramentos presentes no texto original.
+   - NÃO faça textos curtos ou rasos de 1-2 parágrafos se houver informação no original.
+   - NUNCA invente fatos, datas, nomes ou números que não estejam no texto original.
+   - NÃO inclua o crédito da fonte dentro do campo content (o sistema adicionará automaticamente ao final).
 6. "category": escolha exatamente uma entre: ${categoriesList}.
 7. "city": identifique com precisão a cidade onde o fato ocorreu (ex: Poções, Vitória da Conquista, Jequié, Planalto, Brumado, Itapetinga, Barra do Choça, Mirante, Encruzilhada, Maiquinique, etc.). Só use "Região" se envolver múltiplas cidades sem foco único.
 8. "tags": 3 a 5 palavras-chave curtas (inclua o nome da cidade).
@@ -313,7 +320,7 @@ Notícia coletada:
 Fonte: ${item.source}
 Título original: ${item.title}
 Texto completo disponível:
-${extractedText.slice(0, 5000)}`
+${extractedText.slice(0, 8000)}`
 
     const response = await fetch(
         `https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent?key=${apiKey}`,
@@ -484,7 +491,14 @@ export async function runRegionalNewsSync(options?: {
                 continue
             }
 
-            const storedImage = await uploadRemoteImage(supabase, details.imageUrl)
+            // Usar link direto da imagem externa (sem copiar para o Supabase Storage)
+            const externalImageUrl = isValidArticleImage(details.imageUrl) ? details.imageUrl : null
+            const safeSourceUrl = item.link.replace(/"/g, "&quot;")
+            const contentWithoutTrailingCredit = ai.content
+                .replace(/<p>\s*<em>\s*Com informa[çc][õo]es de[\s\S]*?<\/em>\s*<\/p>\s*$/i, "")
+                .trim()
+            const finalContent = `${contentWithoutTrailingCredit}\n<p><em>Com informações de <a href="${safeSourceUrl}" target="_blank" rel="noopener noreferrer">${item.source}</a>.</em></p>`
+
             currentId++
 
             const finalTitle = publishDirectly ? ai.title : `[RASCUNHO] ${ai.title}`
@@ -500,10 +514,10 @@ export async function runRegionalNewsSync(options?: {
                     title: finalTitle,
                     slug,
                     summary: ai.summary,
-                    content: ai.content,
+                    content: finalContent,
                     category: validCategory,
                     city: ai.city || item.regionHint,
-                    image_url: storedImage,
+                    image_url: externalImageUrl,
                     tags: Array.isArray(ai.tags) ? ai.tags.slice(0, 5) : [],
                     featured: false,
                     author: "Redação Portal (Auto)",
@@ -527,7 +541,7 @@ export async function runRegionalNewsSync(options?: {
                 title: finalTitle,
                 city: ai.city || item.regionHint,
                 category: validCategory,
-                hasImage: !!storedImage,
+                hasImage: !!externalImageUrl,
             })
         } catch (err: any) {
             result.errors.push(`Erro ao processar "${item.title}": ${err.message}`)

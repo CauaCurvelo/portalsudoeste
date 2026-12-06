@@ -67,8 +67,16 @@ function formatArticleContent(content: string): string {
     })
 }
 
+function extractExternalSource(content: string): { url: string; name: string } | null {
+    if (!content) return null
+    const match = content.match(/Com informa[çc][õo]es de\s*<a[^>]+href=["'](https?:\/\/[^"']+)["'][^>]*>([^<]+)<\/a>/i)
+    if (!match) return null
+    return { url: match[1], name: match[2].trim() }
+}
+
 export async function ArticleDetail({ article }: ArticleDetailProps) {
     const relatedArticles = await getRelatedArticles(article)
+    const externalSource = extractExternalSource(article.content || '')
 
     const readingTime = Math.max(1, Math.ceil(
         (article.content?.replace(/<[^>]+>/g, '') || '').split(' ').length / 200
@@ -162,32 +170,53 @@ export async function ArticleDetail({ article }: ArticleDetailProps) {
                         <div className="bg-white rounded-sm shadow-sm border border-gray-100 overflow-hidden">
 
                             {/* Featured Image */}
-                            {article.image && (
-                                <div className="relative w-full aspect-[16/9] overflow-hidden bg-gray-950">
-                                    <Image
-                                        src={article.image}
-                                        alt=""
-                                        fill
-                                        aria-hidden="true"
-                                        className="object-cover animate-ambient-blur opacity-85"
-                                        style={{ filter: "blur(36px) saturate(1.35) brightness(0.6)" }}
-                                        sizes="(max-width: 768px) 100vw, 800px"
-                                    />
-                                    <Image
-                                        src={article.image}
-                                        alt={article.title}
-                                        fill
-                                        className="object-contain z-10 drop-shadow-[0_10px_35px_rgba(0,0,0,0.75)]"
-                                        priority
-                                        sizes="(max-width: 768px) 100vw, 800px"
-                                    />
-                                    <div className="absolute bottom-0 left-0 right-0 z-20 bg-gradient-to-t from-black/70 via-black/30 to-transparent p-4">
-                                        <span className="text-[10px] text-white/80 font-bold uppercase tracking-widest">
-                                            Foto: Reprodução / Portal do Sudoeste
-                                        </span>
+                            {article.image && (() => {
+                                const imageBlock = (
+                                    <div className="relative w-full aspect-[16/9] overflow-hidden bg-gray-950 group">
+                                        <Image
+                                            src={article.image}
+                                            alt=""
+                                            fill
+                                            aria-hidden="true"
+                                            className="object-cover animate-ambient-blur opacity-85"
+                                            style={{ filter: "blur(36px) saturate(1.35) brightness(0.6)" }}
+                                            sizes="(max-width: 768px) 100vw, 800px"
+                                        />
+                                        <Image
+                                            src={article.image}
+                                            alt={article.title}
+                                            fill
+                                            className="object-contain z-10 drop-shadow-[0_10px_35px_rgba(0,0,0,0.75)]"
+                                            priority
+                                            sizes="(max-width: 768px) 100vw, 800px"
+                                        />
+                                        <div className="absolute bottom-0 left-0 right-0 z-20 bg-gradient-to-t from-black/75 via-black/35 to-transparent p-4 flex items-center justify-between gap-2">
+                                            <span className="text-[10px] text-white/85 font-bold uppercase tracking-widest">
+                                                {externalSource
+                                                    ? `Foto: Reprodução / ${externalSource.name}`
+                                                    : "Foto: Reprodução / Portal do Sudoeste"}
+                                            </span>
+                                            {externalSource && (
+                                                <span className="text-[9px] text-white/70 font-bold uppercase tracking-wider group-hover:text-white transition-colors">
+                                                    Acessar fonte original ↗
+                                                </span>
+                                            )}
+                                        </div>
                                     </div>
-                                </div>
-                            )}
+                                )
+
+                                return externalSource ? (
+                                    <a
+                                        href={externalSource.url}
+                                        target="_blank"
+                                        rel="noopener noreferrer"
+                                        title={`Abrir matéria original em ${externalSource.name}`}
+                                        className="block"
+                                    >
+                                        {imageBlock}
+                                    </a>
+                                ) : imageBlock
+                            })()}
 
                             {/* Top share bar */}
                             <div className="px-6 md:px-10 pt-6 pb-4 border-b border-gray-100">
