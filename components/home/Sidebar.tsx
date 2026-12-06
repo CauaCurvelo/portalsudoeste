@@ -48,7 +48,7 @@ export async function Sidebar() {
                     <TabsContent value="maislidas" className="space-y-0 mt-0">
                         {mostRead.map((article, index) => (
                             <div key={article.id} className="flex items-start gap-3">
-                                <span className="text-2xl font-black text-gray-100 w-7 shrink-0 leading-none pt-3 select-none">
+                                <span className="text-2xl font-black text-gray-200 w-7 shrink-0 leading-none pt-3 select-none">
                                     {String(index + 1).padStart(2, '0')}
                                 </span>
                                 <div className="flex-1 min-w-0">
@@ -60,7 +60,7 @@ export async function Sidebar() {
                     <TabsContent value="recentes" className="space-y-0 mt-0">
                         {latestNews.map((article, index) => (
                             <div key={`recent-${article.id}`} className="flex items-start gap-3">
-                                <span className="text-2xl font-black text-gray-100 w-7 shrink-0 leading-none pt-3 select-none">
+                                <span className="text-2xl font-black text-gray-200 w-7 shrink-0 leading-none pt-3 select-none">
                                     {String(index + 1).padStart(2, '0')}
                                 </span>
                                 <div className="flex-1 min-w-0">

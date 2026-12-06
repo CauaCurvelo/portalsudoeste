@@ -1,8 +1,8 @@
 "use client"
 
 import * as React from "react"
-import Image from "next/image"
 import Link from "next/link"
+import { SafeImage } from "@/components/ui/SafeImage"
 import Autoplay from "embla-carousel-autoplay"
 import useEmblaCarousel from "embla-carousel-react"
 import { ChevronLeft, ChevronRight } from "lucide-react"
@@ -46,11 +46,11 @@ export function HeroCarouselClient({ articles }: HeroCarouselProps) {
                                     href={`/noticia/${article.slug}`}
                                     className="relative block group aspect-[4/3] sm:aspect-[16/9] lg:aspect-[21/9]"
                                 >
-                                    <Image
+                                    <SafeImage
                                         src={article.image}
                                         alt={article.title}
                                         fill
-                                        className="object-cover"
+                                        className="object-cover object-top"
                                         priority={index === 0}
                                         sizes="100vw"
                                     />
@@ -75,7 +75,7 @@ export function HeroCarouselClient({ articles }: HeroCarouselProps) {
                                             <p className="hidden sm:block text-white/70 text-sm max-w-lg line-clamp-2 mb-3 pl-3 border-l-2 border-brand-red/60">
                                                 {article.summary}
                                             </p>
-                                            <p className="text-[9px] text-white/40 font-bold uppercase tracking-widest hidden sm:block">
+                                            <p className="text-[9px] text-white/70 font-bold uppercase tracking-widest hidden sm:block">
                                                 {format(new Date(article.date), "dd 'de' MMMM, yyyy", { locale: ptBR })}
                                             </p>
                                         </div>
@@ -90,19 +90,25 @@ export function HeroCarouselClient({ articles }: HeroCarouselProps) {
                     <div className="flex items-center gap-1.5 mr-2">
                         {articles.map((_, i) => (
                             <button
+                                type="button"
                                 key={i}
+                                aria-label={`Ir para slide ${i + 1}`}
                                 onClick={() => emblaApi?.scrollTo(i)}
                                 className={`rounded-full transition-all duration-300 ${i === selectedIndex ? 'w-5 h-1.5 bg-brand-red' : 'w-1.5 h-1.5 bg-white/40'}`}
                             />
                         ))}
                     </div>
                     <button
+                        type="button"
+                        aria-label="Slide anterior"
                         onClick={scrollPrev}
                         className="w-8 h-8 sm:w-9 sm:h-9 flex items-center justify-center bg-black/30 hover:bg-brand-red border border-white/20 text-white transition-all backdrop-blur-sm rounded-full"
                     >
                         <ChevronLeft className="w-4 h-4" />
                     </button>
                     <button
+                        type="button"
+                        aria-label="Próximo slide"
                         onClick={scrollNext}
                         className="w-8 h-8 sm:w-9 sm:h-9 flex items-center justify-center bg-black/30 hover:bg-brand-red border border-white/20 text-white transition-all backdrop-blur-sm rounded-full"
                     >
