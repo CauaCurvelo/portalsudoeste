@@ -205,13 +205,13 @@ async function extractArticleDetails(item: RssItem): Promise<{ text: string; ima
         : item.description
     let imageUrl = item.imageFromRss
 
-    // Se já temos texto longo e imagem do RSS, não precisa fazer fetch extra na página
-    if (text.length > 500 && imageUrl) {
+    // Só pula o fetch da página se o RSS já trouxe matéria completa (> 1800 chars) e imagem
+    if (text.length > 1800 && imageUrl) {
         return { text, imageUrl }
     }
 
     try {
-        const res = await fetchWithTimeout(item.link, 6000)
+        const res = await fetchWithTimeout(item.link, 7000)
         if (!res.ok) return { text, imageUrl }
 
         const contentType = res.headers.get("content-type") || ""
@@ -229,16 +229,17 @@ async function extractArticleDetails(item: RssItem): Promise<{ text: string; ima
             }
         }
 
-        if (text.length < 400) {
-            const paragraphs = Array.from(html.matchAll(/<p[^>]*>([\s\S]*?)<\/p>/gi))
-                .map((m) => decodeXmlEntities(m[1]))
-                .filter((p) => p.length > 45 && !/cookie|pol[ií]tica de privacidade|assinante|cadastre-se|leia tamb[eé]m/i.test(p))
-                .slice(0, 12)
+        const articleMatch = html.match(/<article[^>]*>([\s\S]*?)<\/article>/i)
+        const htmlScope = articleMatch ? articleMatch[1] : html
 
-            const pageText = paragraphs.join("\n\n")
-            if (pageText.length > text.length) {
-                text = pageText
-            }
+        const paragraphs = Array.from(htmlScope.matchAll(/<p[^>]*>([\s\S]*?)<\/p>/gi))
+            .map((m) => decodeXmlEntities(m[1]))
+            .filter((p) => p.length > 35 && !/cookie|pol[ií]tica de privacidade|assinante|cadastre-se|leia tamb[eé]m|compartilhe|whatsapp/i.test(p))
+            .slice(0, 20)
+
+        const pageText = paragraphs.join("\n\n")
+        if (pageText.length > text.length) {
+            text = pageText
         }
 
         return { text, imageUrl }
@@ -277,7 +278,7 @@ Regras:
 2. "duplicate": true se tratar do MESMO fato/ocorrência de alguma das manchetes já existentes acima (mesmo que escrita com outras palavras).
 3. "title": manchete jornalística clara e objetiva em português (sem caixa alta total).
 4. "summary": resumo objetivo em 1 ou 2 frases (máximo 200 caracteres).
-5. "content": matéria bem redigida em HTML limpo usando <p> e <h2> (se necessário), em tom jornalístico imparcial. NUNCA invente fatos, datas, nomes ou números que não estejam no texto original. Termine com: <p><em>Com informações de ${item.source}.</em></p>
+5. "content": matéria jornalística completa e bem desenvolvida em HTML limpo usando <p> e <h2> (se necessário), com 3 a 5 parágrafos detalhando todos os fatos, nomes, locais e contextos presentes no texto original. NÃO resuma demais. NUNCA invente fatos, datas, nomes ou números que não estejam no texto original. Termine com: <p><em>Com informações de ${item.source}.</em></p>
 6. "category": escolha exatamente uma entre: ${categoriesList}.
 7. "city": escolha a cidade principal da notícia entre: ${citiesList}, ou outra cidade baiana citada, ou "Região".
 8. "tags": 3 a 5 palavras-chave curtas.
