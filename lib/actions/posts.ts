@@ -6,6 +6,7 @@ import { revalidatePath } from "next/cache"
 import { redirect } from "next/navigation"
 import { isAdminAuthenticated } from "@/lib/auth"
 import { runRegionalNewsSync } from "@/lib/services/news-sync"
+import { SITE_CONFIG } from "@/lib/constants"
 
 export interface CreatePostData {
     title: string
@@ -32,6 +33,11 @@ export async function createPostAction(formData: FormData) {
     const tagsRaw = (formData.get("tags") as string)?.trim()
     const featured = formData.get("featured") === "on"
     const status = formData.get("status") as string
+    const customDateRaw = (formData.get("date") as string)?.trim()
+    const parsedDate = customDateRaw ? new Date(customDateRaw) : null
+    const postDate = parsedDate && !Number.isNaN(parsedDate.getTime())
+        ? parsedDate.toISOString()
+        : new Date().toISOString()
 
     if (!title || !content) {
         return { error: "Título e conteúdo são obrigatórios." }
@@ -73,7 +79,7 @@ export async function createPostAction(formData: FormData) {
             tags,
             featured,
             author: "Redação Portal",
-            date: new Date().toISOString(),
+            date: postDate,
             views: 0,
         }])
         .select("slug")
@@ -302,6 +308,82 @@ export async function triggerNewsSyncAction() {
         return { success: true, result }
     } catch (err: any) {
         return { error: err.message || "Erro ao sincronizar notícias." }
+    }
+}
+
+export async function formatArticleWithAiAction(rawText: string) {
+    if (!(await isAdminAuthenticated())) {
+        return { error: "Não autorizado." }
+    }
+
+    const text = rawText?.trim()
+    if (!text || text.length < 40) {
+        return { error: "Cole um texto ou release com pelo menos 40 caracteres para formatar." }
+    }
+
+    const apiKey = process.env.GEMINI_API_KEY
+    if (!apiKey) {
+        return { error: "GEMINI_API_KEY não configurada." }
+    }
+
+    try {
+        const categoriesList = SITE_CONFIG.categories.join(", ")
+        const citiesList = SITE_CONFIG.cities.join(", ")
+
+        const prompt = `Você é editor do "Portal do Sudoeste" (Poções e Sudoeste da Bahia).
+Organize o texto/release abaixo no padrão jornalístico do portal sem inventar nenhum fato, nome, número ou informação que não esteja no original.
+
+Regras:
+- "title": manchete jornalística clara em português (sem caixa alta total).
+- "summary": resumo objetivo em 1 a 2 frases (máximo 200 caracteres).
+- "content": texto completo organizado em HTML limpo usando <p> e <h2> nos subtítulos naturais, preservando 100% dos fatos, nomes e citações do texto enviado.
+- "category": escolha exatamente uma entre: ${categoriesList}.
+- "city": escolha a cidade principal entre ${citiesList}, ou outra cidade citada, ou deixe vazio se não houver.
+- "tags": 3 a 5 palavras-chave separadas por vírgula.
+
+Texto enviado:
+${text.slice(0, 9000)}`
+
+        const res = await fetch(
+            `https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent?key=${apiKey}`,
+            {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({
+                    contents: [{ parts: [{ text: prompt }] }],
+                    generationConfig: {
+                        responseMimeType: "application/json",
+                        temperature: 0.1,
+                        responseSchema: {
+                            type: "OBJECT",
+                            properties: {
+                                title: { type: "STRING" },
+                                summary: { type: "STRING" },
+                                content: { type: "STRING" },
+                                category: { type: "STRING" },
+                                city: { type: "STRING" },
+                                tags: { type: "STRING" },
+                            },
+                            required: ["title", "summary", "content", "category", "city", "tags"],
+                        },
+                    },
+                }),
+            }
+        )
+
+        if (!res.ok) {
+            return { error: `Erro na IA (${res.status}).` }
+        }
+
+        const json = await res.json()
+        const raw = json?.candidates?.[0]?.content?.parts?.[0]?.text
+        if (!raw) {
+            return { error: "A IA não retornou resposta válida." }
+        }
+
+        return { success: true, data: JSON.parse(raw) }
+    } catch (err: any) {
+        return { error: err.message || "Erro ao formatar com IA." }
     }
 }
 

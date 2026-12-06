@@ -2,10 +2,11 @@
 
 import * as React from "react"
 import { useRouter } from "next/navigation"
-import { ChevronUp, ImageIcon, X, CheckCircle, AlertCircle, Loader2 } from "lucide-react"
+import { ChevronUp, ImageIcon, X, CheckCircle, AlertCircle, Loader2, Sparkles } from "lucide-react"
 import { SITE_CONFIG } from "@/lib/constants"
-import { createPostAction } from "@/lib/actions/posts"
+import { createPostAction, formatArticleWithAiAction } from "@/lib/actions/posts"
 import { ImageCropperModal } from "@/components/admin/ImageCropperModal"
+import { RichTextEditor } from "@/components/admin/RichTextEditor"
 import { useAdminDialog } from "@/components/admin/AdminDialogProvider"
 
 export default function NewArticlePage() {
@@ -18,7 +19,44 @@ export default function NewArticlePage() {
     const [success, setSuccess] = React.useState(false)
     const [cropperSrc, setCropperSrc] = React.useState<string | null>(null)
     const [selectedFileName, setSelectedFileName] = React.useState<string>("")
+    const [title, setTitle] = React.useState("")
+    const [content, setContent] = React.useState("")
+    const [summary, setSummary] = React.useState("")
+    const [tags, setTags] = React.useState("")
+    const [category, setCategory] = React.useState(SITE_CONFIG.categories[0])
+    const [city, setCity] = React.useState("")
+    const [formattingAi, setFormattingAi] = React.useState(false)
     const formRef = React.useRef<HTMLFormElement>(null)
+
+    async function handleFormatWithAi() {
+        const raw = content.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim()
+        if (raw.length < 40) {
+            notify("Cole primeiro o texto bruto ou release no editor de conteúdo.", "info")
+            return
+        }
+        setFormattingAi(true)
+        try {
+            const res = await formatArticleWithAiAction(raw)
+            if (res.error) {
+                notify(res.error, "error")
+            } else if (res.data) {
+                if (!title.trim()) setTitle(res.data.title)
+                else setTitle(res.data.title)
+                setSummary(res.data.summary)
+                setContent(res.data.content)
+                setTags(res.data.tags)
+                if (SITE_CONFIG.categories.includes(res.data.category)) {
+                    setCategory(res.data.category)
+                }
+                if (SITE_CONFIG.cities.includes(res.data.city)) {
+                    setCity(res.data.city)
+                }
+                notify("Matéria estruturada com IA!", "success")
+            }
+        } finally {
+            setFormattingAi(false)
+        }
+    }
 
     async function handleImageSelect(e: React.ChangeEvent<HTMLInputElement>) {
         const file = e.target.files?.[0]
@@ -85,8 +123,17 @@ export default function NewArticlePage() {
 
     return (
         <div className="space-y-4 pb-20">
-            <div className="flex items-center justify-between mb-4">
+            <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
                 <h1 className="text-[23px] text-[#1d2327] font-normal font-sans">Adicionar novo post</h1>
+                <button
+                    type="button"
+                    onClick={handleFormatWithAi}
+                    disabled={formattingAi}
+                    className="flex items-center gap-1.5 bg-[#0F1442] text-white px-3.5 py-1.5 text-[13px] font-semibold rounded-sm hover:bg-[#212C7D] transition-colors disabled:opacity-50"
+                >
+                    {formattingAi ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Sparkles className="w-3.5 h-3.5" />}
+                    {formattingAi ? "Formatando com IA..." : "Formatar texto com IA"}
+                </button>
             </div>
 
             {error && (
@@ -104,24 +151,20 @@ export default function NewArticlePage() {
                             <input
                                 type="text"
                                 name="title"
+                                value={title}
+                                onChange={(e) => setTitle(e.target.value)}
                                 placeholder="Adicionar título"
                                 required
                                 className="w-full text-[20px] p-2 border border-[#c3c4c7] rounded-sm focus:border-[#2271b1] focus:ring-1 focus:ring-[#2271b1] outline-none placeholder:text-[#8c8f94]"
                             />
                         </div>
 
-                        <div className="border border-[#c3c4c7] bg-white rounded-sm">
-                            {/* Simple Toolbar Label */}
-                            <div className="border-b border-[#c3c4c7] bg-[#f6f7f7] px-3 py-2 text-[12px] text-[#646970]">
-                                Conteúdo da notícia (HTML ou texto simples)
-                            </div>
-                            <textarea
-                                name="content"
-                                placeholder="Escreva o conteúdo completo da notícia aqui... Você pode usar tags HTML como <p>, <h2>, <strong>, <a href=''>, etc."
-                                required
-                                className="w-full h-[400px] p-4 border-none outline-none resize-y text-[14px] text-[#3c434a] focus:ring-0 font-mono"
-                            />
-                        </div>
+                        <RichTextEditor
+                            name="content"
+                            value={content}
+                            onChange={setContent}
+                            minHeight={380}
+                        />
 
                         <div className="bg-white border border-[#c3c4c7] shadow-sm">
                             <div className="border-b border-[#c3c4c7] px-3 py-2 flex justify-between items-center bg-[#f6f7f7]">
@@ -131,6 +174,8 @@ export default function NewArticlePage() {
                             <div className="p-3">
                                 <textarea
                                     name="summary"
+                                    value={summary}
+                                    onChange={(e) => setSummary(e.target.value)}
                                     rows={3}
                                     placeholder="Um breve resumo da notícia para exibição nos cards..."
                                     className="w-full border border-[#8c8f94] p-2 text-[13px] focus:border-[#2271b1] focus:ring-1 focus:ring-[#2271b1] outline-none"
@@ -148,6 +193,8 @@ export default function NewArticlePage() {
                                 <input
                                     type="text"
                                     name="tags"
+                                    value={tags}
+                                    onChange={(e) => setTags(e.target.value)}
                                     placeholder="política, poções, eleições (separadas por vírgula)"
                                     className="w-full border border-[#8c8f94] p-2 text-[13px] focus:border-[#2271b1] focus:ring-1 focus:ring-[#2271b1] outline-none"
                                 />
@@ -175,6 +222,15 @@ export default function NewArticlePage() {
                                         <option value="draft">Rascunho</option>
                                     </select>
                                 </div>
+                                <div>
+                                    <label className="block font-semibold mb-1">Agendar / Data</label>
+                                    <input
+                                        type="datetime-local"
+                                        name="date"
+                                        className="w-full border border-[#8c8f94] p-1 focus:border-[#2271b1] outline-none rounded-sm bg-white"
+                                    />
+                                    <p className="text-[11px] text-[#646970] mt-0.5">Opcional. Data futura agenda a publicação.</p>
+                                </div>
                                 <div className="flex items-center gap-2 pt-1 border-t border-[#f0f0f1] mt-2 pt-2">
                                     <input type="checkbox" name="featured" id="featured" className="border-[#8c8f94] w-4 h-4" />
                                     <label htmlFor="featured" className="font-semibold cursor-pointer">Destaque na página inicial</label>
@@ -201,6 +257,8 @@ export default function NewArticlePage() {
                             <div className="p-3 text-[13px]">
                                 <select
                                     name="category"
+                                    value={category}
+                                    onChange={(e) => setCategory(e.target.value)}
                                     className="w-full border border-[#8c8f94] p-1.5 focus:border-[#2271b1] focus:ring-1 focus:ring-[#2271b1] outline-none"
                                 >
                                     {SITE_CONFIG.categories.map(cat => (
@@ -219,6 +277,8 @@ export default function NewArticlePage() {
                             <div className="p-3 text-[13px]">
                                 <select
                                     name="city"
+                                    value={city}
+                                    onChange={(e) => setCity(e.target.value)}
                                     className="w-full border border-[#8c8f94] p-1.5 focus:border-[#2271b1] focus:ring-1 focus:ring-[#2271b1] outline-none"
                                 >
                                     <option value="">Sem cidade específica</option>

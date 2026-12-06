@@ -2,12 +2,13 @@
 
 import * as React from "react"
 import { useRouter } from "next/navigation"
-import { ChevronUp, ImageIcon, X, AlertCircle, Loader2, CheckCircle } from "lucide-react"
+import { ChevronUp, ImageIcon, X, AlertCircle, Loader2, CheckCircle, Sparkles } from "lucide-react"
 import { SITE_CONFIG } from "@/lib/constants"
-import { updatePostAction } from "@/lib/actions/posts"
+import { updatePostAction, formatArticleWithAiAction } from "@/lib/actions/posts"
 import { supabase } from "@/lib/supabase"
 import { use } from "react"
 import { ImageCropperModal } from "@/components/admin/ImageCropperModal"
+import { RichTextEditor } from "@/components/admin/RichTextEditor"
 import { useAdminDialog } from "@/components/admin/AdminDialogProvider"
 
 function formatForDateTimeLocal(dateStr: string) {
@@ -39,6 +40,13 @@ export default function EditArticlePage({ params }: EditPageProps) {
     const [success, setSuccess] = React.useState(false)
     const [cropperSrc, setCropperSrc] = React.useState<string | null>(null)
     const [selectedFileName, setSelectedFileName] = React.useState<string>("")
+    const [title, setTitle] = React.useState("")
+    const [content, setContent] = React.useState("")
+    const [summary, setSummary] = React.useState("")
+    const [tags, setTags] = React.useState("")
+    const [category, setCategory] = React.useState(SITE_CONFIG.categories[0])
+    const [city, setCity] = React.useState("")
+    const [formattingAi, setFormattingAi] = React.useState(false)
 
     React.useEffect(() => {
         async function loadArticle() {
@@ -46,11 +54,47 @@ export default function EditArticlePage({ params }: EditPageProps) {
             if (data) {
                 setArticle(data)
                 setImageUrl(data.image_url || "")
+                setTitle(data.title || "")
+                setContent(data.content || "")
+                setSummary(data.summary || "")
+                setTags(Array.isArray(data.tags) ? data.tags.join(", ") : data.tags || "")
+                setCategory(data.category || SITE_CONFIG.categories[0])
+                setCity(data.city || "")
             }
             setLoadingArticle(false)
         }
         loadArticle()
     }, [id])
+
+    async function handleFormatWithAi() {
+        const raw = content.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim()
+        if (raw.length < 40) {
+            notify("O conteúdo precisa ter pelo menos 40 caracteres para formatar com IA.", "info")
+            return
+        }
+        setFormattingAi(true)
+        try {
+            const res = await formatArticleWithAiAction(raw)
+            if (res.error) {
+                notify(res.error, "error")
+            } else if (res.data) {
+                const isDraft = title.startsWith("[RASCUNHO]")
+                setTitle(isDraft ? `[RASCUNHO] ${res.data.title}` : res.data.title)
+                setSummary(res.data.summary)
+                setContent(res.data.content)
+                setTags(res.data.tags)
+                if (SITE_CONFIG.categories.includes(res.data.category)) {
+                    setCategory(res.data.category)
+                }
+                if (SITE_CONFIG.cities.includes(res.data.city)) {
+                    setCity(res.data.city)
+                }
+                notify("Matéria reformatada com IA!", "success")
+            }
+        } finally {
+            setFormattingAi(false)
+        }
+    }
 
     async function handleImageSelect(e: React.ChangeEvent<HTMLInputElement>) {
         const file = e.target.files?.[0]
@@ -176,11 +220,22 @@ export default function EditArticlePage({ params }: EditPageProps) {
 
     return (
         <div className="space-y-4 pb-20">
-            <div className="flex items-center justify-between mb-4">
+            <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
                 <h1 className="text-[23px] text-[#1d2327] font-normal font-sans">Editar Post</h1>
-                <a href={`/noticia/${article.slug}`} target="_blank" className="text-[#2271b1] text-[13px] hover:underline">
-                    Ver no site →
-                </a>
+                <div className="flex items-center gap-3">
+                    <button
+                        type="button"
+                        onClick={handleFormatWithAi}
+                        disabled={formattingAi}
+                        className="flex items-center gap-1.5 bg-[#0F1442] text-white px-3.5 py-1.5 text-[13px] font-semibold rounded-sm hover:bg-[#212C7D] transition-colors disabled:opacity-50"
+                    >
+                        {formattingAi ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Sparkles className="w-3.5 h-3.5" />}
+                        {formattingAi ? "Formatando com IA..." : "Reformatar com IA"}
+                    </button>
+                    <a href={`/noticia/${article.slug}`} target="_blank" className="text-[#2271b1] text-[13px] hover:underline">
+                        Ver no site →
+                    </a>
+                </div>
             </div>
 
             {error && (
@@ -202,23 +257,19 @@ export default function EditArticlePage({ params }: EditPageProps) {
                         <input
                             type="text"
                             name="title"
-                            defaultValue={article.title}
+                            value={title}
+                            onChange={(e) => setTitle(e.target.value)}
                             placeholder="Título"
                             required
                             className="w-full text-[20px] p-2 border border-[#c3c4c7] rounded-sm focus:border-[#2271b1] focus:ring-1 focus:ring-[#2271b1] outline-none"
                         />
 
-                        <div className="border border-[#c3c4c7] bg-white rounded-sm">
-                            <div className="border-b border-[#c3c4c7] bg-[#f6f7f7] px-3 py-2 text-[12px] text-[#646970]">
-                                Conteúdo da notícia (HTML)
-                            </div>
-                            <textarea
-                                name="content"
-                                defaultValue={article.content}
-                                required
-                                className="w-full h-[500px] p-4 border-none outline-none resize-y text-[14px] text-[#3c434a] focus:ring-0 font-mono"
-                            />
-                        </div>
+                        <RichTextEditor
+                            name="content"
+                            value={content}
+                            onChange={setContent}
+                            minHeight={440}
+                        />
 
                         <div className="bg-white border border-[#c3c4c7] shadow-sm">
                             <div className="border-b border-[#c3c4c7] px-3 py-2 bg-[#f6f7f7]">
@@ -227,7 +278,8 @@ export default function EditArticlePage({ params }: EditPageProps) {
                             <div className="p-3">
                                 <textarea
                                     name="summary"
-                                    defaultValue={article.summary}
+                                    value={summary}
+                                    onChange={(e) => setSummary(e.target.value)}
                                     rows={3}
                                     className="w-full border border-[#8c8f94] p-2 text-[13px] focus:border-[#2271b1] outline-none"
                                 />
@@ -242,7 +294,8 @@ export default function EditArticlePage({ params }: EditPageProps) {
                                 <input
                                     type="text"
                                     name="tags"
-                                    defaultValue={Array.isArray(article.tags) ? article.tags.join(", ") : article.tags || ""}
+                                    value={tags}
+                                    onChange={(e) => setTags(e.target.value)}
                                     placeholder="política, poções (separadas por vírgula)"
                                     className="w-full border border-[#8c8f94] p-2 text-[13px] focus:border-[#2271b1] outline-none"
                                 />
@@ -306,7 +359,8 @@ export default function EditArticlePage({ params }: EditPageProps) {
                             <div className="p-3">
                                 <select
                                     name="category"
-                                    defaultValue={article.category}
+                                    value={category}
+                                    onChange={(e) => setCategory(e.target.value)}
                                     className="w-full border border-[#8c8f94] p-1.5 focus:border-[#2271b1] outline-none"
                                 >
                                     {SITE_CONFIG.categories.map(cat => (
@@ -323,12 +377,13 @@ export default function EditArticlePage({ params }: EditPageProps) {
                             <div className="p-3">
                                 <select
                                     name="city"
-                                    defaultValue={article.city || ""}
+                                    value={city}
+                                    onChange={(e) => setCity(e.target.value)}
                                     className="w-full border border-[#8c8f94] p-1.5 focus:border-[#2271b1] outline-none"
                                 >
                                     <option value="">Sem cidade específica</option>
-                                    {SITE_CONFIG.cities.map(city => (
-                                        <option key={city} value={city}>{city}</option>
+                                    {SITE_CONFIG.cities.map(c => (
+                                        <option key={c} value={c}>{c}</option>
                                     ))}
                                 </select>
                             </div>

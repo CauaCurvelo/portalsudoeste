@@ -25,7 +25,7 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
 export default async function CategoryPage({ params }: PageProps) {
     const { slug } = await params
     const categoryName = SITE_CONFIG.categories.find(c => slugify(c) === slug) || deslugify(slug)
-    const categoryArticles = await getArticlesByCategory(slug)
+    const categoryArticles = await getArticlesByCategory(categoryName)
 
     return (
         <div className="container mx-auto px-4 py-12">

@@ -52,16 +52,6 @@ const RSS_FEEDS: FeedConfig[] = [
         regionHint: "Vitória da Conquista",
     },
     {
-        url: "https://www.sudoestebahia.com/feed/",
-        sourceName: "Sudoeste Bahia",
-        regionHint: "Sudoeste da Bahia",
-    },
-    {
-        url: "https://www.blogdosena.com.br/feed/",
-        sourceName: "Blog do Sena",
-        regionHint: "Vitória da Conquista",
-    },
-    {
         url: "https://www.noticiasvca.com.br/feed/",
         sourceName: "Notícias VCA",
         regionHint: "Vitória da Conquista",
@@ -72,8 +62,38 @@ const RSS_FEEDS: FeedConfig[] = [
         regionHint: "Vitória da Conquista",
     },
     {
+        url: "https://www.ba.gov.br/comunicacao/feed",
+        sourceName: "Secom Bahia",
+        regionHint: "Sudoeste da Bahia",
+        requireRegionalKeyword: true,
+    },
+    {
+        url: "https://www.pm.ba.gov.br/feed/",
+        sourceName: "Polícia Militar BA",
+        regionHint: "Sudoeste da Bahia",
+        requireRegionalKeyword: true,
+    },
+    {
         url: "https://www.bahianoticias.com.br/municipios/rss.xml",
         sourceName: "Bahia Notícias",
+        regionHint: "Sudoeste da Bahia",
+        requireRegionalKeyword: true,
+    },
+    {
+        url: "https://www.bnews.com.br/feed/",
+        sourceName: "BNews",
+        regionHint: "Sudoeste da Bahia",
+        requireRegionalKeyword: true,
+    },
+    {
+        url: "https://www.correio24horas.com.br/rss",
+        sourceName: "Correio 24h",
+        regionHint: "Sudoeste da Bahia",
+        requireRegionalKeyword: true,
+    },
+    {
+        url: "https://www.atarde.com.br/rss",
+        sourceName: "A Tarde",
         regionHint: "Sudoeste da Bahia",
         requireRegionalKeyword: true,
     },

@@ -10,20 +10,23 @@ import Link from "next/link"
 export default async function AdminNoticiasPage({
     searchParams,
 }: {
-    searchParams: Promise<{ created?: string; q?: string; page?: string }>
+    searchParams: Promise<{ created?: string; q?: string; page?: string; status?: string }>
 }) {
     const params = await searchParams
     const query = typeof params.q === 'string' ? params.q : ''
+    const statusParam = params.status === 'published' || params.status === 'draft' ? params.status : 'all'
     const currentPage = params.page ? parseInt(params.page) : 1
     const limit = 20
 
-    const { articles, total } = await getAdminArticles({ 
+    const { articles, total, counts } = await getAdminArticles({ 
         query, 
         page: currentPage, 
-        limit 
+        limit,
+        status: statusParam,
     })
 
     const totalPages = Math.ceil(total / limit)
+    const nowMs = Date.now()
 
     return (
         <div className="space-y-4">
@@ -63,12 +66,33 @@ export default async function AdminNoticiasPage({
             )}
 
             {/* Status Links */}
-            <div className="flex items-center justify-between text-[13px]">
-                <ul className="flex text-[#2271b1] gap-1">
+            <div className="flex flex-wrap items-center justify-between gap-2 text-[13px]">
+                <ul className="flex items-center text-[#2271b1] gap-2">
                     <li>
-                        <span className="text-[#1d2327] font-semibold">
-                            Tudo <span className="text-[#646970] font-normal">({total})</span>
-                        </span>
+                        <Link
+                            href={`/admin/noticias${query ? `?q=${encodeURIComponent(query)}` : ''}`}
+                            className={statusParam === 'all' ? "text-[#1d2327] font-semibold" : "hover:underline"}
+                        >
+                            Tudo <span className="text-[#646970] font-normal">({counts.all})</span>
+                        </Link>
+                    </li>
+                    <span className="text-[#c3c4c7]">|</span>
+                    <li>
+                        <Link
+                            href={`/admin/noticias?status=published${query ? `&q=${encodeURIComponent(query)}` : ''}`}
+                            className={statusParam === 'published' ? "text-[#1d2327] font-semibold" : "hover:underline"}
+                        >
+                            Publicados <span className="text-[#646970] font-normal">({counts.published})</span>
+                        </Link>
+                    </li>
+                    <span className="text-[#c3c4c7]">|</span>
+                    <li>
+                        <Link
+                            href={`/admin/noticias?status=draft${query ? `&q=${encodeURIComponent(query)}` : ''}`}
+                            className={statusParam === 'draft' ? "text-[#1d2327] font-semibold" : "hover:underline"}
+                        >
+                            Rascunhos <span className="text-[#646970] font-normal">({counts.drafts})</span>
+                        </Link>
                     </li>
                 </ul>
                 
@@ -77,14 +101,14 @@ export default async function AdminNoticiasPage({
                     <span className="text-[#646970]">{total} itens</span>
                     <div className="flex items-center gap-1 ml-4">
                         <Link 
-                            href={`/admin/noticias?page=${Math.max(1, currentPage - 1)}${query ? `&q=${query}` : ''}`}
+                            href={`/admin/noticias?page=${Math.max(1, currentPage - 1)}${statusParam !== 'all' ? `&status=${statusParam}` : ''}${query ? `&q=${encodeURIComponent(query)}` : ''}`}
                             className={`p-1 border border-[#c3c4c7] rounded-sm bg-white hover:bg-gray-50 transition-colors ${currentPage <= 1 ? 'opacity-50 pointer-events-none' : ''}`}
                         >
                             <ChevronLeft className="w-4 h-4" />
                         </Link>
                         <span className="px-2 font-medium">{currentPage} de {totalPages || 1}</span>
                         <Link 
-                            href={`/admin/noticias?page=${Math.min(totalPages, currentPage + 1)}${query ? `&q=${query}` : ''}`}
+                            href={`/admin/noticias?page=${Math.min(totalPages, currentPage + 1)}${statusParam !== 'all' ? `&status=${statusParam}` : ''}${query ? `&q=${encodeURIComponent(query)}` : ''}`}
                             className={`p-1 border border-[#c3c4c7] rounded-sm bg-white hover:bg-gray-50 transition-colors ${currentPage >= totalPages ? 'opacity-50 pointer-events-none' : ''}`}
                         >
                             <ChevronRight className="w-4 h-4" />
@@ -100,6 +124,7 @@ export default async function AdminNoticiasPage({
                         <tr className="border-b border-[#c3c4c7] bg-[#f6f7f7]">
                             <th className="py-2 px-3 font-normal text-[#1d2327]">Título</th>
                             <th className="py-2 px-3 font-normal text-[#1d2327]">Autor</th>
+                            <th className="py-2 px-3 font-normal text-[#1d2327]">Cidade</th>
                             <th className="py-2 px-3 font-normal text-[#1d2327]">Categoria</th>
                             <th className="py-2 px-3 font-normal text-[#1d2327] w-12 text-center">
                                 <MessageSquare className="w-4 h-4 inline-block text-[#8c8f94]" />
@@ -141,6 +166,15 @@ export default async function AdminNoticiasPage({
                                     </div>
                                 </td>
                                 <td className="py-2 px-3 align-top text-[#646970]">{article.author}</td>
+                                <td className="py-2 px-3 align-top text-[#3c434a] whitespace-nowrap">
+                                    {article.city ? (
+                                        <span className="bg-gray-100 text-gray-700 px-2 py-0.5 rounded text-[11px] font-medium">
+                                            {article.city}
+                                        </span>
+                                    ) : (
+                                        <span className="text-gray-400 text-[11px]">—</span>
+                                    )}
+                                </td>
                                 <td className="py-2 px-3 align-top">
                                     <span className="bg-blue-50 text-blue-700 px-2 py-0.5 rounded text-[11px] font-semibold whitespace-nowrap">
                                         {article.category}
@@ -151,6 +185,10 @@ export default async function AdminNoticiasPage({
                                     {article.title.startsWith("[RASCUNHO]") ? (
                                         <span className="bg-gray-100 text-gray-600 text-[10px] font-bold px-2 py-0.5 rounded block w-fit mb-0.5 border border-gray-200 uppercase">
                                             Rascunho
+                                        </span>
+                                    ) : new Date(article.date).getTime() > nowMs ? (
+                                        <span className="bg-amber-100 text-amber-800 text-[10px] font-bold px-2 py-0.5 rounded block w-fit mb-0.5 border border-amber-200 uppercase">
+                                            Agendado
                                         </span>
                                     ) : (
                                         <span className="bg-green-100 text-green-800 text-[10px] font-bold px-2 py-0.5 rounded block w-fit mb-0.5 border border-green-200 uppercase">

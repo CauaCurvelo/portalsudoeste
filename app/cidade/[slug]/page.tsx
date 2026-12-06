@@ -8,7 +8,7 @@ interface PageProps {
 }
 
 export async function generateStaticParams() {
-    return SITE_CONFIG.cities.map((city) => ({ slug: city.toLowerCase().replace(/\s+/g, '-') }))
+    return SITE_CONFIG.cities.map((city) => ({ slug: slugify(city) }))
 }
 
 export async function generateMetadata({ params }: PageProps): Promise<Metadata> {
@@ -23,7 +23,7 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
 export default async function CityPage({ params }: PageProps) {
     const { slug } = await params
     const cityName = SITE_CONFIG.cities.find(c => slugify(c) === slug) || deslugify(slug)
-    const cityArticles = await getArticlesByCity(slug)
+    const cityArticles = await getArticlesByCity(cityName)
 
     return (
         <div className="container mx-auto px-4 py-12">

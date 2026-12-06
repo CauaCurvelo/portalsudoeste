@@ -44,6 +44,7 @@ export const getLatestArticles = cache(async (limit = 6): Promise<Article[]> => 
         .from('posts')
         .select('*')
         .not('title', 'ilike', '[RASCUNHO]%')
+        .lte('date', new Date().toISOString())
         .order('date', { ascending: false })
         .limit(limit)
 
@@ -57,6 +58,7 @@ export const getFeaturedArticles = cache(async (limit = 5): Promise<Article[]> =
         .from('posts')
         .select('*')
         .not('title', 'ilike', '[RASCUNHO]%')
+        .lte('date', new Date().toISOString())
         .not('image_url', 'is', null)
         .neq('image_url', '')
         .order('date', { ascending: false })
@@ -71,6 +73,7 @@ export const getMostReadArticles = cache(async (limit = 5): Promise<Article[]> =
         .from('posts')
         .select('*')
         .not('title', 'ilike', '[RASCUNHO]%')
+        .lte('date', new Date().toISOString())
         .order('views', { ascending: false })
         .limit(limit)
 
@@ -95,6 +98,7 @@ export const getArticlesByCategory = cache(async (category: string, limit = 12):
         .from('posts')
         .select('*')
         .not('title', 'ilike', '[RASCUNHO]%')
+        .lte('date', new Date().toISOString())
         .or(`category.ilike.%${cleanCategory}%,title.ilike.%${cleanCategory}%`)
         .order('date', { ascending: false })
         .limit(limit)
@@ -110,6 +114,7 @@ export const getArticlesByCity = cache(async (city: string, limit = 12): Promise
         .from('posts')
         .select('*')
         .not('title', 'ilike', '[RASCUNHO]%')
+        .lte('date', new Date().toISOString())
         .or(`city.ilike.%${cleanCity}%,title.ilike.%${cleanCity}%,content.ilike.%${cleanCity}%`)
         .order('date', { ascending: false })
         .limit(limit)
@@ -127,6 +132,7 @@ export const getRelatedArticles = cache(async (article: Article, limit = 3): Pro
         .from('posts')
         .select('*')
         .not('title', 'ilike', '[RASCUNHO]%')
+        .lte('date', new Date().toISOString())
         .or(`category.ilike.%${cleanCategory}%${cleanCity ? `,city.ilike.%${cleanCity}%` : ''}`)
         .order('date', { ascending: false })
         .limit(limit)
@@ -149,6 +155,7 @@ export async function searchArticles(query: string, limit = 20): Promise<Article
         .from('posts')
         .select('*')
         .not('title', 'ilike', '[RASCUNHO]%')
+        .lte('date', new Date().toISOString())
         // Procura em múltiplos campos para garantir que vai achar
         .or(`title.ilike.%${cleanQuery}%,summary.ilike.%${cleanQuery}%,content.ilike.%${cleanQuery}%,category.ilike.%${cleanQuery}%,city.ilike.%${cleanQuery}%`)
         .order('date', { ascending: false })
@@ -191,6 +198,7 @@ export const getArticlesWithVideo = cache(async (limit = 4): Promise<Article[]> 
         .from('posts')
         .select('*')
         .not('title', 'ilike', '[RASCUNHO]%')
+        .lte('date', new Date().toISOString())
         .ilike('content', '%<iframe%youtube%')
         .order('date', { ascending: false })
         .limit(limit)
@@ -199,17 +207,19 @@ export const getArticlesWithVideo = cache(async (limit = 4): Promise<Article[]> 
     return data.map(toArticle)
 })
 
-// ─── Query para Administração (com busca e paginação) ─────────────────────────
+// ─── Query para Administração (com busca, filtro de status e paginação) ───────
 export async function getAdminArticles({
     query = '',
     page = 1,
     limit = 20,
-    category = ''
+    category = '',
+    status = 'all',
 }: {
     query?: string
     page?: number
     limit?: number
     category?: string
+    status?: 'all' | 'published' | 'draft'
 }) {
     let supabaseQuery = supabase
         .from('posts')
@@ -217,21 +227,39 @@ export async function getAdminArticles({
         .order('date', { ascending: false })
 
     if (query) {
-        supabaseQuery = supabaseQuery.or(`title.ilike.%${query}%,content.ilike.%${query}%`)
+        supabaseQuery = supabaseQuery.or(`title.ilike.%${query}%,content.ilike.%${query}%,city.ilike.%${query}%`)
     }
 
     if (category) {
         supabaseQuery = supabaseQuery.eq('category', category)
     }
 
+    if (status === 'draft') {
+        supabaseQuery = supabaseQuery.ilike('title', '[RASCUNHO]%')
+    } else if (status === 'published') {
+        supabaseQuery = supabaseQuery.not('title', 'ilike', '[RASCUNHO]%')
+    }
+
     const from = (page - 1) * limit
     const to = from + limit - 1
 
-    const { data, count, error } = await supabaseQuery.range(from, to)
+    const [{ data, count, error }, { count: allCount }, { count: draftCount }] = await Promise.all([
+        supabaseQuery.range(from, to),
+        supabase.from('posts').select('*', { count: 'exact', head: true }),
+        supabase.from('posts').select('*', { count: 'exact', head: true }).ilike('title', '[RASCUNHO]%'),
+    ])
+
+    const totalAll = allCount || 0
+    const totalDrafts = draftCount || 0
 
     return {
         articles: (data || []).map(toArticle),
         total: count || 0,
+        counts: {
+            all: totalAll,
+            drafts: totalDrafts,
+            published: Math.max(0, totalAll - totalDrafts),
+        },
         error
     }
 }
