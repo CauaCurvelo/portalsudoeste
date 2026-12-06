@@ -2,8 +2,12 @@
 
 import { createAdminClient } from "@/lib/supabase"
 import { revalidatePath } from "next/cache"
+import { isAdminAuthenticated } from "@/lib/auth"
 
 export async function toggleAdAction(id: string, currentStatus: boolean) {
+    if (!(await isAdminAuthenticated())) {
+        return { error: "Não autorizado." }
+    }
     const admin = createAdminClient()
     const { error } = await admin
         .from('ads')
@@ -20,6 +24,9 @@ export async function toggleAdAction(id: string, currentStatus: boolean) {
 }
 
 export async function deleteAdAction(id: string) {
+    if (!(await isAdminAuthenticated())) {
+        return { error: "Não autorizado." }
+    }
     const admin = createAdminClient()
     const { error } = await admin
         .from('ads')
@@ -42,6 +49,9 @@ export async function createAdAction(ad: {
     position: string
     active: boolean
 }) {
+    if (!(await isAdminAuthenticated())) {
+        return { error: "Não autorizado." }
+    }
     const admin = createAdminClient()
     const { data, error } = await admin
         .from('ads')

@@ -14,7 +14,9 @@ interface ArticleCardProps {
 }
 
 export function ArticleCard({ article, variant = "default" }: ArticleCardProps) {
-    const readingTime = Math.max(1, Math.ceil(article.summary.split(' ').length / 15))
+    const plainText = (article.content || article.summary || '').replace(/<[^>]+>/g, ' ').trim()
+    const wordCount = plainText ? plainText.split(/\s+/).length : 0
+    const readingTime = Math.max(1, Math.ceil(wordCount / 200))
 
     if (variant === "horizontal") {
         return (
@@ -26,7 +28,7 @@ export function ArticleCard({ article, variant = "default" }: ArticleCardProps) 
                         alt={article.title}
                         fill
                         sizes="(max-width: 768px) 100vw, 200px"
-                        className="object-cover transition-transform duration-700 group-hover:scale-110"
+                        className="object-cover object-top transition-transform duration-700 group-hover:scale-110"
                     />
                 </div>
                 <div className="flex flex-col flex-1 gap-2 justify-center">
@@ -51,7 +53,7 @@ export function ArticleCard({ article, variant = "default" }: ArticleCardProps) 
             <Link href={`/noticia/${article.slug}`}
                 className="group flex gap-3 py-4 border-b border-gray-100 last:border-0 items-center hover:translate-x-1 transition-all duration-300">
                 <div className="relative w-16 h-16 shrink-0 overflow-hidden rounded-sm bg-gray-100">
-                    <Image src={article.image} alt={article.title} fill sizes="64px" className="object-cover transition-transform duration-500 group-hover:scale-110" />
+                    <Image src={article.image} alt={article.title} fill sizes="64px" className="object-cover object-top transition-transform duration-500 group-hover:scale-110" />
                 </div>
                 <div className="flex flex-col gap-1">
                     <h4 className="text-xs font-bold font-serif leading-snug text-gray-800 group-hover:text-brand-blue-primary transition-colors line-clamp-2">

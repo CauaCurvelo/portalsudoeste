@@ -7,6 +7,7 @@ import { Article, getRelatedArticles } from "@/lib/data/articles-db"
 import { AdSpace } from "@/components/ui/AdSpace"
 import { NewsletterForm } from "@/components/forms/NewsletterForm"
 import { slugify } from "@/lib/utils"
+import DOMPurify from "isomorphic-dompurify"
 
 interface ArticleDetailProps {
     article: Article
@@ -51,14 +52,19 @@ function ShareBar({ title, slug }: { title: string; slug: string }) {
 function formatArticleContent(content: string): string {
     if (!content) return ''
     const hasBlockHtml = /<(p|div|br|h[1-6]|ul|ol|blockquote|table|figure)\b/i.test(content)
-    if (hasBlockHtml) return content
+    const html = hasBlockHtml
+        ? content
+        : content
+            .split(/\r?\n\s*\r?\n|\r?\n/)
+            .map(line => line.trim())
+            .filter(Boolean)
+            .map(line => `<p>${line}</p>`)
+            .join('\n')
 
-    return content
-        .split(/\r?\n\s*\r?\n|\r?\n/)
-        .map(line => line.trim())
-        .filter(Boolean)
-        .map(line => `<p>${line}</p>`)
-        .join('\n')
+    return DOMPurify.sanitize(html, {
+        ADD_TAGS: ['iframe'],
+        ADD_ATTR: ['allow', 'allowfullscreen', 'frameborder', 'scrolling', 'target', 'rel'],
+    })
 }
 
 export async function ArticleDetail({ article }: ArticleDetailProps) {

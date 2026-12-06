@@ -16,10 +16,12 @@ import * as http from 'http'
 import * as path from 'path'
 
 // ─── Config ───────────────────────────────────────────────────────────────────
-const SUPABASE_URL = 'https://cnnqmguqbsdcojakslse.supabase.co'
-const SUPABASE_SERVICE_KEY =
-    process.env.SUPABASE_SERVICE_ROLE_KEY ||
-    'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImNubnFtZ3VxYnNkY29qYWtzbHNlIiwicm9sZSI6InNlcnZpY2Vfcm9sZSIsImlhdCI6MTc3NzMzNDI2MiwiZXhwIjoyMDkyOTEwMjYyfQ.SR0YjyhMszTz5m-EP08IseU_QVJdPXgXl7dLXuCfdHU'
+const SUPABASE_URL = process.env.NEXT_PUBLIC_SUPABASE_URL || 'https://cnnqmguqbsdcojakslse.supabase.co'
+const SUPABASE_SERVICE_KEY = process.env.SUPABASE_SERVICE_ROLE_KEY || ''
+
+if (!SUPABASE_SERVICE_KEY) {
+    throw new Error('Defina SUPABASE_SERVICE_ROLE_KEY no ambiente antes de executar o script de migração.')
+}
 const WP_API = 'https://www.portaldosudoeste.com.br/v1/wp-json/wp/v2'
 const STORAGE_BUCKET = 'media'
 

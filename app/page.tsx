@@ -1,6 +1,5 @@
 import {
-    getLatestArticles,
-    getFeaturedArticles,
+    getArticlesByCity,
     getMostReadArticles,
 } from "@/lib/data/articles-db"
 import { HeroCarousel } from "@/components/home/HeroCarousel"
@@ -31,11 +30,13 @@ function SectionHeading({ label, title, href }: { label?: string; title: string;
     )
 }
 
+export const revalidate = 60
+
 export default async function Home() {
-    // Busca paralela ao Supabase — todos os dados de uma vez
+    // Busca paralela ao Supabase — cada seção com sua consulta específica
     const [trending, cityArticles] = await Promise.all([
-        getLatestArticles(4),
-        getLatestArticles(3),
+        getMostReadArticles(4),
+        getArticlesByCity("Poções", 3),
     ])
 
     return (
@@ -94,7 +95,7 @@ export default async function Home() {
                                     {cityArticles.map(article => (
                                         <Link key={article.id} href={`/noticia/${article.slug}`} className="group block">
                                             <div className="relative aspect-video mb-3 overflow-hidden rounded-sm ring-1 ring-white/10 shadow-xl">
-                                                <Image src={article.image} alt={article.title} fill className="object-cover group-hover:scale-110 transition-transform duration-700" />
+                                                <Image src={article.image} alt={article.title} fill className="object-cover object-top group-hover:scale-110 transition-transform duration-700" />
                                                 <div className="absolute inset-0 bg-gradient-to-t from-black/60 to-transparent" />
                                             </div>
                                             <h4 className="font-serif font-bold text-sm leading-snug text-white group-hover:text-brand-red transition-colors line-clamp-2">{article.title}</h4>

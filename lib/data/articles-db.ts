@@ -90,10 +90,12 @@ export const getArticleBySlug = cache(async (slug: string): Promise<Article | nu
 })
 
 export const getArticlesByCategory = cache(async (category: string, limit = 12): Promise<Article[]> => {
+    const cleanCategory = category.replace(/[,()%]/g, ' ').trim()
     const { data, error } = await supabase
         .from('posts')
         .select('*')
-        .or(`category.ilike.%${category}%,title.ilike.%${category}%`)
+        .not('title', 'ilike', '[RASCUNHO]%')
+        .or(`category.ilike.%${cleanCategory}%,title.ilike.%${cleanCategory}%`)
         .order('date', { ascending: false })
         .limit(limit)
 
@@ -102,11 +104,13 @@ export const getArticlesByCategory = cache(async (category: string, limit = 12):
 })
 
 export const getArticlesByCity = cache(async (city: string, limit = 12): Promise<Article[]> => {
+    const cleanCity = city.replace(/[,()%]/g, ' ').trim()
     // Busca na coluna city, mas faz fallback pro título e pro texto se a coluna city estiver vazia
     const { data, error } = await supabase
         .from('posts')
         .select('*')
-        .or(`city.ilike.%${city}%,title.ilike.%${city}%,content.ilike.%${city}%`)
+        .not('title', 'ilike', '[RASCUNHO]%')
+        .or(`city.ilike.%${cleanCity}%,title.ilike.%${cleanCity}%,content.ilike.%${cleanCity}%`)
         .order('date', { ascending: false })
         .limit(limit)
 
@@ -115,24 +119,38 @@ export const getArticlesByCity = cache(async (city: string, limit = 12): Promise
 })
 
 export const getRelatedArticles = cache(async (article: Article, limit = 3): Promise<Article[]> => {
-    const { data, error } = await supabase
+    const numericId = Number(article.id)
+    const cleanCategory = (article.category || 'Notícias').replace(/[,()%]/g, ' ').trim()
+    const cleanCity = article.city ? article.city.replace(/[,()%]/g, ' ').trim() : ''
+
+    let query = supabase
         .from('posts')
         .select('*')
-        .neq('id', parseInt(article.id))
-        .or(`category.ilike.%${article.category}%${article.city ? `,city.ilike.%${article.city}%` : ''}`)
+        .not('title', 'ilike', '[RASCUNHO]%')
+        .or(`category.ilike.%${cleanCategory}%${cleanCity ? `,city.ilike.%${cleanCity}%` : ''}`)
         .order('date', { ascending: false })
         .limit(limit)
+
+    if (!Number.isNaN(numericId)) {
+        query = query.neq('id', numericId)
+    }
+
+    const { data, error } = await query
 
     if (error || !data) return []
     return data.map(toArticle)
 })
 
 export async function searchArticles(query: string, limit = 20): Promise<Article[]> {
+    const cleanQuery = query.replace(/[,()%]/g, ' ').trim()
+    if (!cleanQuery) return []
+
     const { data, error } = await supabase
         .from('posts')
         .select('*')
+        .not('title', 'ilike', '[RASCUNHO]%')
         // Procura em múltiplos campos para garantir que vai achar
-        .or(`title.ilike.%${query}%,summary.ilike.%${query}%,content.ilike.%${query}%,category.ilike.%${query}%,city.ilike.%${query}%`)
+        .or(`title.ilike.%${cleanQuery}%,summary.ilike.%${cleanQuery}%,content.ilike.%${cleanQuery}%,category.ilike.%${cleanQuery}%,city.ilike.%${cleanQuery}%`)
         .order('date', { ascending: false })
         .limit(limit)
 
@@ -172,6 +190,7 @@ export const getArticlesWithVideo = cache(async (limit = 4): Promise<Article[]> 
     const { data, error } = await supabase
         .from('posts')
         .select('*')
+        .not('title', 'ilike', '[RASCUNHO]%')
         .ilike('content', '%<iframe%youtube%')
         .order('date', { ascending: false })
         .limit(limit)

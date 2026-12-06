@@ -1,6 +1,7 @@
 import type { MetadataRoute } from "next"
 import { getLatestArticles } from "@/lib/data/articles-db"
 import { SITE_CONFIG } from "@/lib/constants"
+import { slugify } from "@/lib/utils"
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     const baseUrl = SITE_CONFIG.url
@@ -23,14 +24,14 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     }))
 
     const categoryPages: MetadataRoute.Sitemap = SITE_CONFIG.categories.map((cat) => ({
-        url: `${baseUrl}/categoria/${cat.toLowerCase()}`,
+        url: `${baseUrl}/categoria/${slugify(cat)}`,
         lastModified: new Date(),
         changeFrequency: "daily" as const,
         priority: 0.7,
     }))
 
     const cityPages: MetadataRoute.Sitemap = SITE_CONFIG.cities.map((city) => ({
-        url: `${baseUrl}/cidade/${city.toLowerCase().replace(/\s+/g, '-')}`,
+        url: `${baseUrl}/cidade/${slugify(city)}`,
         lastModified: new Date(),
         changeFrequency: "daily" as const,
         priority: 0.7,

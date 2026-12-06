@@ -4,6 +4,7 @@ import { supabase, createAdminClient } from "@/lib/supabase"
 import { slugify } from "@/lib/utils"
 import { revalidatePath } from "next/cache"
 import { redirect } from "next/navigation"
+import { isAdminAuthenticated } from "@/lib/auth"
 
 export interface CreatePostData {
     title: string
@@ -17,6 +18,9 @@ export interface CreatePostData {
 }
 
 export async function createPostAction(formData: FormData) {
+    if (!(await isAdminAuthenticated())) {
+        return { error: "Não autorizado." }
+    }
     const admin = createAdminClient()
     const title = (formData.get("title") as string)?.trim()
     const content = (formData.get("content") as string)?.trim()
@@ -87,6 +91,9 @@ export async function createPostAction(formData: FormData) {
 }
 
 export async function deletePostAction(id: string) {
+    if (!(await isAdminAuthenticated())) {
+        return { error: "Não autorizado." }
+    }
     const admin = createAdminClient()
     const { error } = await admin
         .from("posts")
@@ -115,6 +122,9 @@ export async function updatePostAction(id: number, data: {
     featured: boolean
     date?: string
 }) {
+    if (!(await isAdminAuthenticated())) {
+        return { error: "Não autorizado." }
+    }
     const admin = createAdminClient()
 
     const { error } = await admin
@@ -129,34 +139,50 @@ export async function updatePostAction(id: number, data: {
 
     revalidatePath("/")
     revalidatePath("/noticias")
-    revalidatePath(`/noticia`)
+    revalidatePath("/noticia/[slug]", "page")
     revalidatePath("/admin/noticias")
 
     return { success: true }
 }
 
 export async function uploadImageAction(formData: FormData) {
+    if (!(await isAdminAuthenticated())) {
+        return { error: "Não autorizado." }
+    }
     const file = formData.get("file") as File
     if (!file || file.size === 0) {
         return { error: "Nenhum arquivo selecionado." }
     }
 
-    const ext = file.name.split(".").pop()
-    const fileName = `uploads/${Date.now()}.${ext}`
+    const allowedTypes = ["image/jpeg", "image/png", "image/webp", "image/gif", "image/jpg"]
+    if (!allowedTypes.includes(file.type)) {
+        return { error: "Tipo de arquivo não permitido. Use JPG, PNG, WebP ou GIF." }
+    }
 
-    const { data, error } = await supabase.storage
+    if (file.size > 4 * 1024 * 1024) {
+        return { error: "Arquivo muito grande. Limite máximo de 4MB." }
+    }
+
+    const admin = createAdminClient()
+    const ext = file.name.split(".").pop()?.toLowerCase() || "jpg"
+    const fileName = `uploads/${Date.now()}-${Math.random().toString(36).slice(2)}.${ext}`
+
+    const { data, error } = await admin.storage
         .from("media")
-        .upload(fileName, file, { upsert: false })
+        .upload(fileName, file, { contentType: file.type, upsert: false })
 
     if (error) {
         return { error: "Erro no upload: " + error.message }
     }
 
-    const { data: urlData } = supabase.storage.from("media").getPublicUrl(data.path)
+    const { data: urlData } = admin.storage.from("media").getPublicUrl(data.path)
     return { url: urlData.publicUrl }
 }
 
 export async function bulkImportAction(jsonString: string) {
+    if (!(await isAdminAuthenticated())) {
+        return { error: "Não autorizado." }
+    }
     try {
         const items = JSON.parse(jsonString)
         if (!Array.isArray(items)) {

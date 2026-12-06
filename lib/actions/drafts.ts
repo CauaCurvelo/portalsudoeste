@@ -3,8 +3,12 @@
 import { createAdminClient } from "@/lib/supabase"
 import { slugify } from "@/lib/utils"
 import { revalidatePath } from "next/cache"
+import { isAdminAuthenticated } from "@/lib/auth"
 
 export async function quickDraftAction(formData: FormData) {
+    if (!(await isAdminAuthenticated())) {
+        return { error: "Não autorizado." }
+    }
     const admin = createAdminClient()
     const title = (formData.get("title") as string)?.trim()
     const content = (formData.get("content") as string)?.trim()
