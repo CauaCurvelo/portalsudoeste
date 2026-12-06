@@ -20,6 +20,7 @@ import {
 } from "lucide-react"
 import { cn } from "@/lib/utils"
 import { logoutAction } from "@/lib/actions/auth"
+import { AdminDialogProvider } from "@/components/admin/AdminDialogProvider"
 
 const menuGroups = [
     {
@@ -204,7 +205,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
                 {/* Page Content */}
                 <div className="flex-1 overflow-y-auto">
                     <div className="max-w-[1200px] mx-auto p-4 md:p-6 lg:p-8">
-                        {children}
+                        <AdminDialogProvider>{children}</AdminDialogProvider>
                     </div>
                 </div>
             </main>

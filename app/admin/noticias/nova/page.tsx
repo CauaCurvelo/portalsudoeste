@@ -6,9 +6,11 @@ import { ChevronUp, ImageIcon, X, CheckCircle, AlertCircle, Loader2 } from "luci
 import { SITE_CONFIG } from "@/lib/constants"
 import { createPostAction } from "@/lib/actions/posts"
 import { ImageCropperModal } from "@/components/admin/ImageCropperModal"
+import { useAdminDialog } from "@/components/admin/AdminDialogProvider"
 
 export default function NewArticlePage() {
     const router = useRouter()
+    const { notify } = useAdminDialog()
     const [loading, setLoading] = React.useState(false)
     const [imageUrl, setImageUrl] = React.useState("")
     const [imageUploading, setImageUploading] = React.useState(false)
@@ -24,7 +26,7 @@ export default function NewArticlePage() {
 
         const MAX_SIZE = 10 * 1024 * 1024 // Allow up to 10MB raw image for cropping client-side
         if (file.size > MAX_SIZE) {
-            alert("A imagem selecionada é muito grande (máximo 10MB).")
+            notify("A imagem selecionada é muito grande (máximo 10MB).", "error")
             return
         }
 
@@ -41,7 +43,7 @@ export default function NewArticlePage() {
 
         // Check if cropped size fits (should be under 4MB)
         if (croppedFile.size > 4 * 1024 * 1024) {
-            alert("O arquivo cortado excedeu 4MB. Tente diminuir o zoom ou use outra imagem.")
+            notify("O arquivo cortado excedeu 4MB. Tente diminuir o zoom ou use outra imagem.", "error")
             setImageUploading(false)
             return
         }
@@ -55,10 +57,10 @@ export default function NewArticlePage() {
             if (json.url) {
                 setImageUrl(json.url)
             } else {
-                alert("Erro no upload: " + (json.error || "desconhecido"))
+                notify("Erro no upload: " + (json.error || "desconhecido"), "error")
             }
         } catch {
-            alert("Erro ao conectar com o servidor de upload. A imagem pode ser grande demais para o servidor.")
+            notify("Erro ao conectar com o servidor de upload. A imagem pode ser grande demais para o servidor.", "error")
         } finally {
             setImageUploading(false)
         }

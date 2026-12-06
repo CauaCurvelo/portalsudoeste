@@ -3,11 +3,13 @@
 import { useState, useEffect } from "react"
 import { supabase } from "@/lib/supabase"
 import { ImageIcon, Trash2, Upload, ExternalLink } from "lucide-react"
+import { useAdminDialog } from "@/components/admin/AdminDialogProvider"
 
 export default function MidiaPage() {
     const [files, setFiles] = useState<any[]>([])
     const [loading, setLoading] = useState(true)
     const [uploading, setUploading] = useState(false)
+    const { confirmDialog, notify } = useAdminDialog()
 
     useEffect(() => {
         loadFiles()
@@ -42,17 +44,26 @@ export default function MidiaPage() {
             .upload(fileName, file)
 
         if (!error) {
+            notify("Imagem enviada com sucesso!", "success")
             loadFiles()
         } else {
-            alert("Erro ao fazer upload: " + error.message)
+            notify("Erro ao fazer upload: " + error.message, "error")
         }
         setUploading(false)
     }
 
     async function handleDelete(name: string) {
-        if (!confirm("Tem certeza que deseja excluir esta imagem? Se ela estiver sendo usada em alguma notícia, a imagem vai quebrar no site.")) return
+        const confirmed = await confirmDialog({
+            title: "Excluir imagem",
+            message: "Tem certeza que deseja excluir esta imagem? Se ela estiver sendo usada em alguma notícia, a imagem vai quebrar no site.",
+            confirmLabel: "Excluir",
+            cancelLabel: "Cancelar",
+            variant: "danger",
+        })
+        if (!confirmed) return
         
         await supabase.storage.from('media').remove([name])
+        notify("Imagem excluída.", "success")
         loadFiles()
     }
 

@@ -5,11 +5,13 @@ import { supabase } from "@/lib/supabase"
 import { MessageSquare, Trash2, Mail, User, Clock, Search } from "lucide-react"
 import { format } from "date-fns"
 import { ptBR } from "date-fns/locale"
+import { useAdminDialog } from "@/components/admin/AdminDialogProvider"
 
 export default function AdminMensagensPage() {
     const [messages, setMessages] = useState<any[]>([])
     const [loading, setLoading] = useState(true)
     const [query, setQuery] = useState("")
+    const { confirmDialog, notify } = useAdminDialog()
 
     useEffect(() => {
         loadMessages()
@@ -27,10 +29,22 @@ export default function AdminMensagensPage() {
     }
 
     async function handleDelete(id: number) {
-        if (!confirm("Deseja realmente excluir esta mensagem?")) return
+        const confirmed = await confirmDialog({
+            title: "Excluir mensagem",
+            message: "Deseja realmente excluir esta mensagem?",
+            confirmLabel: "Excluir",
+            cancelLabel: "Cancelar",
+            variant: "danger",
+        })
+        if (!confirmed) return
         
         const { error } = await supabase.from('contacts').delete().eq('id', id)
-        if (!error) loadMessages()
+        if (!error) {
+            notify("Mensagem excluída.", "success")
+            loadMessages()
+        } else {
+            notify("Erro ao excluir mensagem.", "error")
+        }
     }
 
     const filteredMessages = messages.filter(m => 

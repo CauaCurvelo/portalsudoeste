@@ -8,6 +8,7 @@ import { updatePostAction } from "@/lib/actions/posts"
 import { supabase } from "@/lib/supabase"
 import { use } from "react"
 import { ImageCropperModal } from "@/components/admin/ImageCropperModal"
+import { useAdminDialog } from "@/components/admin/AdminDialogProvider"
 
 function formatForDateTimeLocal(dateStr: string) {
     if (!dateStr) return ""
@@ -28,6 +29,7 @@ interface EditPageProps {
 export default function EditArticlePage({ params }: EditPageProps) {
     const { id } = use(params)
     const router = useRouter()
+    const { notify } = useAdminDialog()
     const [article, setArticle] = React.useState<any>(null)
     const [loadingArticle, setLoadingArticle] = React.useState(true)
     const [loading, setLoading] = React.useState(false)
@@ -56,7 +58,7 @@ export default function EditArticlePage({ params }: EditPageProps) {
 
         const MAX_SIZE = 10 * 1024 * 1024 // Allow up to 10MB raw image for cropping client-side
         if (file.size > MAX_SIZE) {
-            alert("A imagem selecionada é muito grande (máximo 10MB).")
+            notify("A imagem selecionada é muito grande (máximo 10MB).", "error")
             return
         }
 
@@ -73,7 +75,7 @@ export default function EditArticlePage({ params }: EditPageProps) {
 
         // Check if cropped size fits (should be under 4MB)
         if (croppedFile.size > 4 * 1024 * 1024) {
-            alert("O arquivo cortado excedeu 4MB. Tente diminuir o zoom ou use outra imagem.")
+            notify("O arquivo cortado excedeu 4MB. Tente diminuir o zoom ou use outra imagem.", "error")
             setImageUploading(false)
             return
         }
@@ -84,9 +86,9 @@ export default function EditArticlePage({ params }: EditPageProps) {
             const res = await fetch("/api/upload", { method: "POST", body: fd })
             const json = await res.json()
             if (json.url) setImageUrl(json.url)
-            else alert("Erro no upload: " + (json.error || "desconhecido"))
+            else notify("Erro no upload: " + (json.error || "desconhecido"), "error")
         } catch {
-            alert("Erro ao conectar com o servidor de upload. A imagem pode ser grande demais para o servidor.")
+            notify("Erro ao conectar com o servidor de upload. A imagem pode ser grande demais para o servidor.", "error")
         } finally {
             setImageUploading(false)
         }

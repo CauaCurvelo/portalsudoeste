@@ -2,17 +2,26 @@
 
 import { useState } from "react"
 import { deletePostAction } from "@/lib/actions/posts"
-import { Trash2, Loader2 } from "lucide-react"
+import { Loader2 } from "lucide-react"
+import { useAdminDialog } from "@/components/admin/AdminDialogProvider"
 
 export function DeletePostButton({ articleId, articleTitle }: { articleId: string; articleTitle: string }) {
     const [loading, setLoading] = useState(false)
+    const { confirmDialog, notify } = useAdminDialog()
 
     async function handleDelete() {
-        if (!confirm(`Tem certeza que deseja excluir a notícia "${articleTitle}"? Esta ação não pode ser desfeita.`)) return
+        const confirmed = await confirmDialog({
+            title: "Excluir notícia",
+            message: `Tem certeza que deseja excluir a notícia "${articleTitle}"? Esta ação não pode ser desfeita.`,
+            confirmLabel: "Excluir",
+            cancelLabel: "Cancelar",
+            variant: "danger",
+        })
+        if (!confirmed) return
         setLoading(true)
         const result = await deletePostAction(articleId)
         if (result?.error) {
-            alert(result.error)
+            notify(result.error, "error")
             setLoading(false)
         }
         // On success, page revalidates automatically

@@ -3,18 +3,21 @@
 import { useState } from "react"
 import { useRouter } from "next/navigation"
 import { publishDraftAction } from "@/lib/actions/posts"
+import { useAdminDialog } from "@/components/admin/AdminDialogProvider"
 
 export function PublishDraftButton({ articleId }: { articleId: string }) {
     const [loading, setLoading] = useState(false)
     const router = useRouter()
+    const { notify } = useAdminDialog()
 
     async function handlePublish() {
         setLoading(true)
         try {
             const res = await publishDraftAction(articleId)
             if (res.error) {
-                alert(res.error)
+                notify(res.error, "error")
             } else {
+                notify("Notícia publicada com sucesso!", "success")
                 router.refresh()
             }
         } finally {

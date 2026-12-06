@@ -5,12 +5,14 @@ import { supabase } from "@/lib/supabase"
 import { Ad, getAllAds } from "@/lib/data/ads-db"
 import { toggleAdAction, deleteAdAction, createAdAction } from "@/lib/actions/ads"
 import { Plus, Trash2, Power, PowerOff, Image as ImageIcon } from "lucide-react"
+import { useAdminDialog } from "@/components/admin/AdminDialogProvider"
 
 export default function AdminPropagandasPage() {
     const [ads, setAds] = useState<Ad[]>([])
     const [loading, setLoading] = useState(true)
     const [uploading, setUploading] = useState(false)
     const [errorMsg, setErrorMsg] = useState("")
+    const { confirmDialog, notify } = useAdminDialog()
 
     // Form states
     const [title, setTitle] = useState("")
@@ -81,19 +83,27 @@ export default function AdminPropagandasPage() {
             loadAds()
         } catch (error: any) {
             console.error("Erro ao alterar status:", error)
-            alert("Erro ao alterar status: " + error.message)
+            notify("Erro ao alterar status: " + error.message, "error")
         }
     }
 
     async function handleDelete(id: string) {
-        if (!confirm("Tem certeza que deseja deletar esta propaganda?")) return
+        const confirmed = await confirmDialog({
+            title: "Excluir propaganda",
+            message: "Tem certeza que deseja deletar esta propaganda?",
+            confirmLabel: "Excluir",
+            cancelLabel: "Cancelar",
+            variant: "danger",
+        })
+        if (!confirmed) return
         try {
             const res = await deleteAdAction(id)
             if (res.error) throw new Error(res.error)
+            notify("Propaganda removida.", "success")
             loadAds()
         } catch (error: any) {
             console.error("Erro ao deletar:", error)
-            alert("Erro ao deletar propaganda.")
+            notify("Erro ao deletar propaganda.", "error")
         }
     }
 
