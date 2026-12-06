@@ -12,5 +12,5 @@ jobs:
     steps:
       - name: Disparar sincronização de notícias
         run: |
-          curl -fsS -X POST "${{ secrets.SITE_URL }}/api/cron/sync-news?limit=4" \
+          curl -fsS -X POST "${{ secrets.SITE_URL }}/api/cron/sync-news?limit=6" \
             -H "Authorization: Bearer ${{ secrets.CRON_SECRET }}"

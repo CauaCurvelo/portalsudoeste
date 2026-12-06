@@ -296,7 +296,7 @@ export async function triggerNewsSyncAction() {
 
     try {
         const result = await runRegionalNewsSync({
-            maxItems: 4,
+            maxItems: 6,
             publishDirectly: false,
         })
         return { success: true, result }

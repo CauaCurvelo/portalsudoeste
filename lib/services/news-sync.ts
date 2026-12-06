@@ -52,14 +52,30 @@ const RSS_FEEDS: FeedConfig[] = [
         regionHint: "Vitória da Conquista",
     },
     {
-        url: "https://acheisudoeste.com.br/feed/",
-        sourceName: "Achei Sudoeste",
+        url: "https://www.sudoestebahia.com/feed/",
+        sourceName: "Sudoeste Bahia",
         regionHint: "Sudoeste da Bahia",
     },
     {
-        url: "https://www.sudoestedigital.com.br/feed/",
-        sourceName: "Sudoeste Digital",
+        url: "https://www.blogdosena.com.br/feed/",
+        sourceName: "Blog do Sena",
         regionHint: "Vitória da Conquista",
+    },
+    {
+        url: "https://www.noticiasvca.com.br/feed/",
+        sourceName: "Notícias VCA",
+        regionHint: "Vitória da Conquista",
+    },
+    {
+        url: "https://www.jornalconquista.com.br/feed/",
+        sourceName: "Jornal Conquista",
+        regionHint: "Vitória da Conquista",
+    },
+    {
+        url: "https://www.bahianoticias.com.br/municipios/rss.xml",
+        sourceName: "Bahia Notícias",
+        regionHint: "Sudoeste da Bahia",
+        requireRegionalKeyword: true,
     },
     {
         url: "https://g1.globo.com/rss/g1/ba/bahia/",
@@ -69,8 +85,11 @@ const RSS_FEEDS: FeedConfig[] = [
     },
 ]
 
+const PRIORITY_LOCAL_REGEX =
+    /\b(po[çc][õo]es|planalto|mirante|caetanos|boa nova|barra do cho[çc]a|manoel vitorino|bom jesus da serra|vit[oó]ria da conquista)\b/i
+
 const REGIONAL_KEYWORDS_REGEX =
-    /\b(po[çc][õo]es|vit[oó]ria da conquista|conquista|sudoeste|jequi[eé]|brumado|itapetinga|planalto|barra do cho[çc]a|mirante|caetanos|boa nova|manoel vitorino|anag[eé]|candido sales|c[aâ]ndido sales|guanambi|livramen|macau|ibiassuc[eê]|conquista)\b/i
+    /\b(po[çc][õo]es|vit[oó]ria da conquista|conquista|sudoeste|jequi[eé]|brumado|itapetinga|planalto|barra do cho[çc]a|mirante|caetanos|boa nova|manoel vitorino|bom jesus da serra|anag[eé]|c[aâ]ndido sales|guanambi|livramento|encruzilhada|maiquinique|belo campo|tremedal|conde[úu]ba)\b/i
 
 function decodeXmlEntities(text: string): string {
     return text
@@ -95,19 +114,24 @@ function extractTag(xml: string, tag: string): string {
     return match ? match[1].trim() : ""
 }
 
+function isValidArticleImage(url: string | null): boolean {
+    if (!url || !url.startsWith("http")) return false
+    return !/(gravatar|avatar|logo|favicon|icon|1x1|pixel|spacer|blank\.gif)/i.test(url)
+}
+
 function extractImageFromRawXml(rawItem: string): string | null {
     // 1. <media:content url="..."> ou <enclosure url="...">
     const mediaMatch =
         rawItem.match(/<(?:media:content|enclosure)[^>]+url=["']([^"']+)["']/i) ||
         rawItem.match(/<media:thumbnail[^>]+url=["']([^"']+)["']/i)
-    if (mediaMatch?.[1]?.startsWith("http")) {
-        return mediaMatch[1]
+    if (isValidArticleImage(mediaMatch?.[1] || null)) {
+        return mediaMatch![1]
     }
 
     // 2. <img src="..."> dentro de description ou content:encoded
     const imgMatch = rawItem.match(/<img[^>]+src=["']([^"']+)["']/i)
-    if (imgMatch?.[1]?.startsWith("http")) {
-        return imgMatch[1]
+    if (isValidArticleImage(imgMatch?.[1] || null)) {
+        return imgMatch![1]
     }
 
     return null
@@ -219,13 +243,15 @@ async function extractArticleDetails(item: RssItem): Promise<{ text: string; ima
 
         const html = await res.text()
 
-        if (!imageUrl) {
+        if (!isValidArticleImage(imageUrl)) {
             const ogImageMatch =
                 html.match(/<meta[^>]+property=["']og:image["'][^>]+content=["']([^"']+)["']/i) ||
                 html.match(/<meta[^>]+content=["']([^"']+)["'][^>]+property=["']og:image["']/i) ||
                 html.match(/<meta[^>]+name=["']twitter:image["'][^>]+content=["']([^"']+)["']/i)
-            if (ogImageMatch?.[1]?.startsWith("http")) {
-                imageUrl = ogImageMatch[1]
+            if (isValidArticleImage(ogImageMatch?.[1] || null)) {
+                imageUrl = ogImageMatch![1]
+            } else {
+                imageUrl = null
             }
         }
 
@@ -274,14 +300,14 @@ Manchetes já existentes no portal (NÃO repita o mesmo fato/assunto):
 ${recentContext}
 
 Regras:
-1. "relevant": true apenas se for notícia jornalística real de interesse para Poções, Vitória da Conquista ou Sudoeste da Bahia. Marque false para publicidade, sorteio, horóscopo ou notícia sem relação com a região.
+1. "relevant": true apenas se for notícia jornalística real de interesse para Poções, Vitória da Conquista ou Sudoeste da Bahia. Marque false para publicidade, sorteio, horóscopo, vagas genéricas fora da região ou nota sem substância.
 2. "duplicate": true se tratar do MESMO fato/ocorrência de alguma das manchetes já existentes acima (mesmo que escrita com outras palavras).
-3. "title": manchete jornalística clara e objetiva em português (sem caixa alta total).
+3. "title": manchete jornalística direta e informativa em português, com verbo ativo e sem caixa alta total.
 4. "summary": resumo objetivo em 1 ou 2 frases (máximo 200 caracteres).
-5. "content": matéria jornalística completa e bem desenvolvida em HTML limpo usando <p> e <h2> (se necessário), com 3 a 5 parágrafos detalhando todos os fatos, nomes, locais e contextos presentes no texto original. NÃO resuma demais. NUNCA invente fatos, datas, nomes ou números que não estejam no texto original. Termine com: <p><em>Com informações de ${item.source}.</em></p>
+5. "content": matéria jornalística completa em HTML limpo usando <p> (e <h2> apenas se houver mais de 4 parágrafos). Estruture com: 1º parágrafo (lide completo: o quê, quem, onde, quando), seguido de 2 a 4 parágrafos desenvolvendo todos os detalhes, contexto, declarações e desdobramentos presentes no texto original. NÃO resuma em um único parágrafo. NUNCA invente fatos, datas, nomes ou números que não estejam no texto original. Termine com: <p><em>Com informações de ${item.source}.</em></p>
 6. "category": escolha exatamente uma entre: ${categoriesList}.
-7. "city": escolha a cidade principal da notícia entre: ${citiesList}, ou outra cidade baiana citada, ou "Região".
-8. "tags": 3 a 5 palavras-chave curtas.
+7. "city": identifique com precisão a cidade onde o fato ocorreu (ex: Poções, Vitória da Conquista, Jequié, Planalto, Brumado, Itapetinga, Barra do Choça, Mirante, Encruzilhada, Maiquinique, etc.). Só use "Região" se envolver múltiplas cidades sem foco único.
+8. "tags": 3 a 5 palavras-chave curtas (inclua o nome da cidade).
 
 Notícia coletada:
 Fonte: ${item.source}
@@ -367,7 +393,7 @@ export async function runRegionalNewsSync(options?: {
     maxItems?: number
     publishDirectly?: boolean
 }): Promise<SyncNewsResult> {
-    const maxItems = Math.min(Math.max(options?.maxItems ?? 4, 1), 10)
+    const maxItems = Math.min(Math.max(options?.maxItems ?? 6, 1), 10)
     const publishDirectly = options?.publishDirectly ?? false
 
     const supabase = createAdminClient()
@@ -400,7 +426,7 @@ export async function runRegionalNewsSync(options?: {
                     return []
                 }
                 const xml = await res.text()
-                return parseRssXml(xml, feed).slice(0, 6)
+                return parseRssXml(xml, feed).slice(0, 10)
             } catch (err: any) {
                 result.errors.push(`Erro ao ler feed ${feed.sourceName}: ${err.message}`)
                 return []
@@ -410,8 +436,12 @@ export async function runRegionalNewsSync(options?: {
 
     const allItems = feedResults.flat()
 
-    // Ordenar do mais recente para o mais antigo
+    // Priorizar notícias de Poções e microrregião e ordenar das mais recentes para as mais antigas
     allItems.sort((a, b) => {
+        const prioA = PRIORITY_LOCAL_REGEX.test(`${a.title} ${a.description}`) ? 1 : 0
+        const prioB = PRIORITY_LOCAL_REGEX.test(`${b.title} ${b.description}`) ? 1 : 0
+        if (prioA !== prioB) return prioB - prioA
+
         const da = a.pubDate ? new Date(a.pubDate).getTime() : 0
         const db = b.pubDate ? new Date(b.pubDate).getTime() : 0
         return db - da
