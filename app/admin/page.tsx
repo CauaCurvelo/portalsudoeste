@@ -1,17 +1,16 @@
 import {
     FileText,
-    MessageSquare,
     Pin,
     TrendingUp,
     Eye,
     Plus,
-    Clock,
     CheckCircle,
     Edit3,
 } from "lucide-react"
-import { getLatestArticles, getTotalArticleCount, getPublishedTodayCount, getTopViewsSum } from "@/lib/data/articles-db"
+import { getAdminArticles, getPublishedTodayCount, getTopViewsSum } from "@/lib/data/articles-db"
 import Link from "next/link"
 import { QuickDraftForm } from "@/components/admin/QuickDraftForm"
+import { SyncNewsButton } from "@/components/admin/SyncNewsButton"
 
 function formatNumber(num: number): string {
     if (num >= 1000000) return (num / 1000000).toFixed(1) + 'M'
@@ -49,9 +48,8 @@ function Widget({ title, children }: { title: string; children: React.ReactNode 
 }
 
 export default async function AdminDashboard() {
-    const [totalArticles, recentArticles, todayCount, topViews] = await Promise.all([
-        getTotalArticleCount(),
-        getLatestArticles(6),
+    const [{ articles: recentArticles, counts }, todayCount, topViews] = await Promise.all([
+        getAdminArticles({ limit: 6 }),
         getPublishedTodayCount(),
         getTopViewsSum(),
     ])
@@ -78,10 +76,14 @@ export default async function AdminDashboard() {
                 <p className="text-[#646970] text-[13px] mb-4">
                     18 Anos no Ar! O Portal de Notícias do Sudoeste da Bahia.
                 </p>
-                <div className="flex flex-wrap gap-3 text-[13px]">
+                <div className="flex flex-wrap items-center gap-3 text-[13px]">
                     <Link href="/admin/noticias/nova" className="bg-[#2271b1] text-white px-3 py-1.5 hover:bg-[#135e96] transition-colors rounded-sm">
                         Escrever novo post
                     </Link>
+                    <Link href="/admin/noticias?status=draft" className="border border-[#c3c4c7] bg-[#f6f7f7] text-[#1d2327] px-3 py-1.5 hover:bg-gray-200 transition-colors rounded-sm font-medium">
+                        Revisar Rascunhos ({counts.drafts})
+                    </Link>
+                    <SyncNewsButton />
                     <Link href="/" target="_blank" className="text-[#2271b1] hover:underline flex items-center gap-1">
                         <Eye className="w-4 h-4" /> Ver o site
                     </Link>
@@ -89,12 +91,12 @@ export default async function AdminDashboard() {
             </div>
 
             {/* Stats Row */}
-            <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+            <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 md:gap-4">
                 <StatCard
                     icon={Pin}
                     label="Posts publicados"
-                    value={totalArticles}
-                    href="/admin/noticias"
+                    value={counts.published}
+                    href="/admin/noticias?status=published"
                     color="bg-[#2271b1]"
                 />
                 <StatCard
@@ -105,15 +107,15 @@ export default async function AdminDashboard() {
                     color="bg-[#00a32a]"
                 />
                 <StatCard
-                    icon={MessageSquare}
-                    label="Comentários"
-                    value="0"
-                    href="/admin/comentarios"
+                    icon={FileText}
+                    label="Rascunhos pendentes"
+                    value={counts.drafts}
+                    href="/admin/noticias?status=draft"
                     color="bg-[#d63638]"
                 />
                 <StatCard
                     icon={Eye}
-                    label="Visitas (Top 100)"
+                    label="Visitas totais"
                     value={formatNumber(topViews)}
                     href="/admin/noticias"
                     color="bg-[#996800]"
@@ -175,23 +177,23 @@ export default async function AdminDashboard() {
                     {/* Em Relance */}
                     <Widget title="Em um Relance">
                         <div className="space-y-2 text-[13px]">
-                            <Link href="/admin/noticias" className="flex items-center justify-between text-[#2271b1] hover:underline py-1">
+                            <Link href="/admin/noticias?status=published" className="flex items-center justify-between text-[#2271b1] hover:underline py-1">
                                 <span className="flex items-center gap-2">
-                                    <Pin className="w-4 h-4 text-[#a7aaad]" /> Posts
+                                    <Pin className="w-4 h-4 text-[#a7aaad]" /> Publicados
                                 </span>
-                                <span className="font-semibold text-[#1d2327]">{totalArticles}</span>
+                                <span className="font-semibold text-[#1d2327]">{counts.published}</span>
+                            </Link>
+                            <Link href="/admin/noticias?status=draft" className="flex items-center justify-between text-[#2271b1] hover:underline py-1">
+                                <span className="flex items-center gap-2">
+                                    <Edit3 className="w-4 h-4 text-[#a7aaad]" /> Rascunhos
+                                </span>
+                                <span className="font-semibold text-[#1d2327]">{counts.drafts}</span>
                             </Link>
                             <Link href="/admin/paginas" className="flex items-center justify-between text-[#2271b1] hover:underline py-1">
                                 <span className="flex items-center gap-2">
                                     <FileText className="w-4 h-4 text-[#a7aaad]" /> Páginas
                                 </span>
                                 <span className="font-semibold text-[#1d2327]">6</span>
-                            </Link>
-                            <Link href="/admin/comentarios" className="flex items-center justify-between text-[#2271b1] hover:underline py-1">
-                                <span className="flex items-center gap-2">
-                                    <MessageSquare className="w-4 h-4 text-[#a7aaad]" /> Comentários
-                                </span>
-                                <span className="font-semibold text-[#1d2327]">0</span>
                             </Link>
                         </div>
                         <div className="mt-4 pt-3 border-t border-[#f0f0f1] text-[12px] text-[#646970]">

@@ -2,6 +2,7 @@
 
 import Link from "next/link"
 import { usePathname } from "next/navigation"
+import { useState, useEffect } from "react"
 import {
     LayoutDashboard,
     FileText,
@@ -16,7 +17,8 @@ import {
     ChevronRight,
     Newspaper,
     Tags,
-    Folder,
+    Menu,
+    X,
 } from "lucide-react"
 import { cn } from "@/lib/utils"
 import { logoutAction } from "@/lib/actions/auth"
@@ -114,16 +116,19 @@ function SidebarItem({ item, pathname }: { item: any; pathname: string }) {
 
 export default function AdminLayout({ children }: { children: React.ReactNode }) {
     const pathname = usePathname()
+    const [mobileMenuOpen, setMobileMenuOpen] = useState(false)
+
+    useEffect(() => {
+        setMobileMenuOpen(false)
+    }, [pathname])
 
     if (pathname === "/admin/login") return <>{children}</>
 
-    return (
-        <div className="flex h-screen bg-[#f0f0f1] font-sans text-[13px] text-[#3c434a] overflow-hidden">
-
-            {/* ── WordPress-style Admin Sidebar ── */}
-            <aside className="w-[160px] bg-[#1d2327] flex flex-col shrink-0 overflow-y-auto">
-                {/* Logo area */}
-                <div className="flex items-center gap-2 px-4 py-4 border-b border-white/5">
+    const sidebarContent = (
+        <>
+            {/* Logo area */}
+            <div className="flex items-center justify-between px-4 py-4 border-b border-white/5">
+                <div className="flex items-center gap-2">
                     <div className="w-7 h-7 bg-[#2271b1] rounded-sm flex items-center justify-center shrink-0">
                         <Globe className="w-4 h-4 text-white" />
                     </div>
@@ -132,43 +137,82 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
                         <p className="text-[#a7aaad] text-[10px]">Sudoeste</p>
                     </div>
                 </div>
+                <button
+                    type="button"
+                    onClick={() => setMobileMenuOpen(false)}
+                    aria-label="Fechar menu"
+                    className="md:hidden text-[#a7aaad] hover:text-white p-1"
+                >
+                    <X className="w-5 h-5" />
+                </button>
+            </div>
 
-                {/* Navigation */}
-                <nav className="flex-1 py-2">
-                    {menuGroups.map((group, gi) => (
-                        <div key={gi} className="mb-2">
-                            {group.label && (
-                                <p className="px-4 py-1.5 text-[10px] font-bold text-[#6c7781] uppercase tracking-widest">
-                                    {group.label}
-                                </p>
-                            )}
-                            {group.items.map((item) => (
-                                <SidebarItem key={item.title} item={item} pathname={pathname} />
-                            ))}
-                        </div>
-                    ))}
-                </nav>
+            {/* Navigation */}
+            <nav className="flex-1 py-2">
+                {menuGroups.map((group, gi) => (
+                    <div key={gi} className="mb-2">
+                        {group.label && (
+                            <p className="px-4 py-1.5 text-[10px] font-bold text-[#6c7781] uppercase tracking-widest">
+                                {group.label}
+                            </p>
+                        )}
+                        {group.items.map((item) => (
+                            <SidebarItem key={item.title} item={item} pathname={pathname} />
+                        ))}
+                    </div>
+                ))}
+            </nav>
 
-                {/* Logout */}
-                <div className="border-t border-white/5 shrink-0">
-                    <form action={logoutAction}>
-                        <button
-                            type="submit"
-                            className="w-full flex items-center gap-3 px-4 py-3 text-[13px] text-[#a7aaad] hover:text-white hover:bg-[#2c3338] transition-all text-left"
-                        >
-                            <LogOut className="w-4 h-4 shrink-0" />
-                            Sair
-                        </button>
-                    </form>
-                </div>
+            {/* Logout */}
+            <div className="border-t border-white/5 shrink-0">
+                <form action={logoutAction}>
+                    <button
+                        type="submit"
+                        className="w-full flex items-center gap-3 px-4 py-3 text-[13px] text-[#a7aaad] hover:text-white hover:bg-[#2c3338] transition-all text-left"
+                    >
+                        <LogOut className="w-4 h-4 shrink-0" />
+                        Sair
+                    </button>
+                </form>
+            </div>
+        </>
+    )
+
+    return (
+        <div className="flex h-screen bg-[#f0f0f1] font-sans text-[13px] text-[#3c434a] overflow-hidden">
+
+            {/* ── Desktop Sidebar ── */}
+            <aside className="hidden md:flex w-[200px] bg-[#1d2327] flex-col shrink-0 overflow-y-auto">
+                {sidebarContent}
             </aside>
+
+            {/* ── Mobile Drawer Sidebar ── */}
+            {mobileMenuOpen && (
+                <div className="fixed inset-0 z-[9990] flex md:hidden">
+                    <div
+                        className="fixed inset-0 bg-black/60 backdrop-blur-[1px]"
+                        onClick={() => setMobileMenuOpen(false)}
+                    />
+                    <aside className="relative z-10 w-64 max-w-[80vw] bg-[#1d2327] flex flex-col h-full overflow-y-auto shadow-2xl">
+                        {sidebarContent}
+                    </aside>
+                </div>
+            )}
 
             {/* ── Main Content ── */}
             <main className="flex-1 flex flex-col min-w-0 overflow-hidden">
 
                 {/* WordPress Admin Bar (top) */}
-                <header className="h-8 bg-[#1d2327] text-[#c3c4c7] flex items-center justify-between px-4 shrink-0 z-50 border-b border-black/20">
+                <header className="h-11 md:h-9 bg-[#1d2327] text-[#c3c4c7] flex items-center justify-between px-2 md:px-4 shrink-0 z-50 border-b border-black/20">
                     <div className="flex items-center gap-0 h-full text-[12px]">
+                        <button
+                            type="button"
+                            onClick={() => setMobileMenuOpen(true)}
+                            aria-label="Abrir menu"
+                            className="md:hidden flex items-center justify-center h-full px-2.5 text-white hover:bg-[#2c3338] transition-colors"
+                        >
+                            <Menu className="w-5 h-5" />
+                        </button>
                         <Link
                             href="/"
                             target="_blank"
@@ -188,16 +232,21 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
                     </div>
 
                     <div className="flex items-center gap-0 h-full">
-                        <button className="relative flex items-center gap-1 h-full px-3 hover:bg-[#2c3338] hover:text-white transition-colors">
-                            <Bell className="w-3.5 h-3.5" />
-                            <span className="absolute top-1 right-1.5 w-1.5 h-1.5 bg-brand-red rounded-full" />
-                        </button>
+                        <Link
+                            href="/admin/noticias?status=draft"
+                            title="Ver rascunhos pendentes"
+                            aria-label="Ver rascunhos pendentes"
+                            className="relative flex items-center gap-1 h-full px-3 hover:bg-[#2c3338] hover:text-white transition-colors"
+                        >
+                            <Bell className="w-4 h-4 md:w-3.5 md:h-3.5" />
+                            <span className="absolute top-2 md:top-1.5 right-2 w-1.5 h-1.5 bg-brand-red rounded-full" />
+                        </Link>
                         <div className="w-px h-4 bg-white/10" />
-                        <div className="flex items-center gap-2 h-full px-3 hover:bg-[#2c3338] hover:text-white cursor-pointer transition-colors">
+                        <div className="flex items-center gap-2 h-full px-2.5 md:px-3 hover:bg-[#2c3338] hover:text-white transition-colors">
                             <div className="w-5 h-5 rounded-sm bg-[#2271b1] flex items-center justify-center text-white text-[10px] font-bold">
                                 A
                             </div>
-                            <span>Admin</span>
+                            <span className="hidden sm:block">Admin</span>
                         </div>
                     </div>
                 </header>

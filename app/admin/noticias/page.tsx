@@ -117,8 +117,90 @@ export default async function AdminNoticiasPage({
                 </div>
             </div>
 
-            {/* Posts Table */}
-            <div className="bg-white border border-[#c3c4c7] shadow-sm rounded-sm overflow-x-auto">
+            {/* Mobile Cards List */}
+            <div className="md:hidden space-y-3">
+                {articles.map((article) => {
+                    const isDraft = article.title.startsWith("[RASCUNHO]")
+                    const isScheduled = !isDraft && new Date(article.date).getTime() > nowMs
+                    const cleanTitle = isDraft ? article.title.replace("[RASCUNHO]", "").trim() : article.title
+
+                    return (
+                        <div key={article.id} className="bg-white border border-[#c3c4c7] rounded-sm shadow-sm p-3.5 space-y-3">
+                            <div className="flex gap-3 items-start">
+                                <Link href={`/admin/noticias/${article.id}/editar`} className="shrink-0">
+                                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                                    <img
+                                        src={article.image}
+                                        alt=""
+                                        className="w-16 h-12 object-cover object-top rounded-sm border border-gray-200 bg-gray-100"
+                                    />
+                                </Link>
+                                <div className="flex-1 min-w-0">
+                                    <div className="flex flex-wrap items-center gap-1.5 mb-1">
+                                        {isDraft ? (
+                                            <span className="bg-gray-100 text-gray-700 text-[10px] font-bold px-2 py-0.5 rounded border border-gray-200 uppercase">
+                                                Rascunho
+                                            </span>
+                                        ) : isScheduled ? (
+                                            <span className="bg-amber-100 text-amber-800 text-[10px] font-bold px-2 py-0.5 rounded border border-amber-200 uppercase">
+                                                Agendado
+                                            </span>
+                                        ) : (
+                                            <span className="bg-green-100 text-green-800 text-[10px] font-bold px-2 py-0.5 rounded border border-green-200 uppercase">
+                                                Publicado
+                                            </span>
+                                        )}
+                                        <span className="bg-blue-50 text-blue-700 px-2 py-0.5 rounded text-[10px] font-semibold">
+                                            {article.category}
+                                        </span>
+                                        {article.city && (
+                                            <span className="bg-gray-100 text-gray-700 px-2 py-0.5 rounded text-[10px] font-medium">
+                                                {article.city}
+                                            </span>
+                                        )}
+                                    </div>
+                                    <Link
+                                        href={`/admin/noticias/${article.id}/editar`}
+                                        className="text-[#2271b1] font-bold text-[14px] leading-snug line-clamp-2 block"
+                                    >
+                                        {cleanTitle}
+                                    </Link>
+                                    <p className="text-[11px] text-[#646970] mt-1">
+                                        {format(new Date(article.date), "dd/MM/yyyy", { locale: ptBR })} · {article.views || 0} views
+                                    </p>
+                                </div>
+                            </div>
+
+                            <div className="flex flex-wrap items-center gap-3 pt-2.5 border-t border-[#f0f0f1] text-[12px]">
+                                <Link
+                                    href={`/admin/noticias/${article.id}/editar`}
+                                    className="px-2.5 py-1 bg-[#f6f7f7] border border-[#c3c4c7] rounded-sm text-[#2271b1] font-semibold"
+                                >
+                                    Editar
+                                </Link>
+                                {isDraft && (
+                                    <div className="px-2.5 py-1 bg-green-50 border border-green-200 rounded-sm">
+                                        <PublishDraftButton articleId={article.id} />
+                                    </div>
+                                )}
+                                <Link
+                                    href={`/noticia/${article.slug}`}
+                                    target="_blank"
+                                    className="px-2.5 py-1 bg-[#f6f7f7] border border-[#c3c4c7] rounded-sm text-[#3c434a]"
+                                >
+                                    Ver
+                                </Link>
+                                <div className="ml-auto">
+                                    <DeletePostButton articleId={article.id} articleTitle={article.title} />
+                                </div>
+                            </div>
+                        </div>
+                    )
+                })}
+            </div>
+
+            {/* Desktop Posts Table */}
+            <div className="hidden md:block bg-white border border-[#c3c4c7] shadow-sm rounded-sm overflow-x-auto">
                 <table className="w-full text-left text-[13px] text-[#3c434a]">
                     <thead>
                         <tr className="border-b border-[#c3c4c7] bg-[#f6f7f7]">
@@ -135,33 +217,43 @@ export default async function AdminNoticiasPage({
                     <tbody className="divide-y divide-[#f0f0f1]">
                         {articles.map((article) => (
                             <tr key={article.id} className="hover:bg-[#f6f7f7] group">
-                                <td className="py-2 px-3 align-top">
-                                    <div className="flex flex-col">
-                                        <Link
-                                            href={`/admin/noticias/${article.id}/editar`}
-                                            className="text-[#2271b1] font-bold text-[14px] hover:underline block mb-1 line-clamp-2"
-                                        >
-                                            {article.title.startsWith("[RASCUNHO]") 
-                                                ? article.title.replace("[RASCUNHO]", "").trim() 
-                                                : article.title
-                                            }
+                                <td className="py-2.5 px-3 align-top">
+                                    <div className="flex items-start gap-3">
+                                        <Link href={`/admin/noticias/${article.id}/editar`} className="shrink-0 mt-0.5">
+                                            {/* eslint-disable-next-line @next/next/no-img-element */}
+                                            <img
+                                                src={article.image}
+                                                alt=""
+                                                className="w-12 h-8 object-cover object-top rounded-sm border border-gray-200 bg-gray-100"
+                                            />
                                         </Link>
-                                        <div className="invisible group-hover:visible flex gap-2 text-[12px] font-normal">
-                                            <Link href={`/admin/noticias/${article.id}/editar`} className="text-[#2271b1] hover:underline">
-                                                Editar
+                                        <div className="flex flex-col min-w-0">
+                                            <Link
+                                                href={`/admin/noticias/${article.id}/editar`}
+                                                className="text-[#2271b1] font-bold text-[14px] hover:underline block mb-1 line-clamp-2"
+                                            >
+                                                {article.title.startsWith("[RASCUNHO]") 
+                                                    ? article.title.replace("[RASCUNHO]", "").trim() 
+                                                    : article.title
+                                                }
                                             </Link>
-                                            {article.title.startsWith("[RASCUNHO]") && (
-                                                <>
-                                                    {" | "}
-                                                    <PublishDraftButton articleId={article.id} />
-                                                </>
-                                            )}
-                                            {" | "}
-                                            <DeletePostButton articleId={article.id} articleTitle={article.title} />
-                                            {" | "}
-                                            <Link href={`/noticia/${article.slug}`} target="_blank" className="text-[#2271b1] hover:underline">
-                                                Ver no site
-                                            </Link>
+                                            <div className="opacity-100 md:opacity-0 md:group-hover:opacity-100 transition-opacity flex gap-2 text-[12px] font-normal">
+                                                <Link href={`/admin/noticias/${article.id}/editar`} className="text-[#2271b1] hover:underline">
+                                                    Editar
+                                                </Link>
+                                                {article.title.startsWith("[RASCUNHO]") && (
+                                                    <>
+                                                        {" | "}
+                                                        <PublishDraftButton articleId={article.id} />
+                                                    </>
+                                                )}
+                                                {" | "}
+                                                <DeletePostButton articleId={article.id} articleTitle={article.title} />
+                                                {" | "}
+                                                <Link href={`/noticia/${article.slug}`} target="_blank" className="text-[#2271b1] hover:underline">
+                                                    Ver no site
+                                                </Link>
+                                            </div>
                                         </div>
                                     </div>
                                 </td>
