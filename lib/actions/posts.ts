@@ -387,3 +387,154 @@ ${text.slice(0, 9000)}`
     }
 }
 
+function decodeHtmlEntities(str: string): string {
+    return str
+        .replace(/&#x([0-9a-f]+);/gi, (_, hex) => String.fromCodePoint(parseInt(hex, 16)))
+        .replace(/&#(\d+);/g, (_, dec) => String.fromCodePoint(parseInt(dec, 10)))
+        .replace(/&quot;/g, '"')
+        .replace(/&apos;|&#039;/g, "'")
+        .replace(/&amp;/g, "&")
+        .replace(/&lt;/g, "<")
+        .replace(/&gt;/g, ">")
+        .replace(/&nbsp;/g, " ")
+}
+
+export async function importFromInstagramUrlAction(instagramUrl: string) {
+    if (!(await isAdminAuthenticated())) {
+        return { error: "Não autorizado." }
+    }
+
+    const cleanUrl = instagramUrl?.trim()
+    if (!cleanUrl || !/^https?:\/\/(www\.)?instagram\.com\/(p|reel)\//i.test(cleanUrl)) {
+        return { error: "Informe um link válido de post ou reel do Instagram (ex: https://www.instagram.com/p/...)." }
+    }
+
+    const apiKey = process.env.GEMINI_API_KEY
+    if (!apiKey) {
+        return { error: "GEMINI_API_KEY não configurada." }
+    }
+
+    try {
+        const res = await fetch(cleanUrl, {
+            headers: { "User-Agent": "facebookexternalhit/1.1" },
+            signal: AbortSignal.timeout(8000),
+        })
+        if (!res.ok) {
+            return { error: `Não foi possível acessar o post (HTTP ${res.status}).` }
+        }
+
+        const html = await res.text()
+        const rawDesc =
+            html.match(/property=["']og:description["']\s+content=["']([^"']*)["']/i)?.[1] ||
+            html.match(/content=["']([^"']*)["']\s+property=["']og:description["']/i)?.[1] ||
+            ""
+        const rawImg =
+            html.match(/property=["']og:image["']\s+content=["']([^"']*)["']/i)?.[1] ||
+            html.match(/content=["']([^"']*)["']\s+property=["']og:image["']/i)?.[1] ||
+            ""
+
+        if (!rawDesc) {
+            return { error: "Não foi possível extrair a legenda desse post do Instagram (perfil privado ou bloqueado)." }
+        }
+
+        let caption = decodeHtmlEntities(rawDesc).trim()
+        // Remove prefixo padrão do Instagram: "41 likes, 0 comments - user on Date: "..."
+        const colonQuoteIdx = caption.indexOf(': "')
+        if (colonQuoteIdx !== -1 && colonQuoteIdx < 120) {
+            caption = caption.slice(colonQuoteIdx + 3)
+            if (caption.endsWith('"')) caption = caption.slice(0, -1)
+        }
+        caption = caption.trim()
+
+        // Salvar imagem no Supabase Storage para não expirar o link temporário do CDN do Instagram
+        let storedImageUrl = ""
+        if (rawImg) {
+            const imgUrl = decodeHtmlEntities(rawImg)
+            try {
+                const imgRes = await fetch(imgUrl, { signal: AbortSignal.timeout(6000) })
+                if (imgRes.ok) {
+                    const contentType = imgRes.headers.get("content-type") || "image/jpeg"
+                    const buffer = await imgRes.arrayBuffer()
+                    if (buffer.byteLength > 0 && buffer.byteLength <= 4 * 1024 * 1024) {
+                        const admin = createAdminClient()
+                        const ext = contentType.split("/")[1]?.split(";")[0]?.replace("jpeg", "jpg") || "jpg"
+                        const filePath = `uploads/ig-${Date.now()}.${ext}`
+                        const { data: upData, error: upErr } = await admin.storage
+                            .from("media")
+                            .upload(filePath, buffer, { contentType, upsert: false })
+                        if (!upErr && upData) {
+                            storedImageUrl = admin.storage.from("media").getPublicUrl(upData.path).data.publicUrl
+                        }
+                    }
+                }
+            } catch {
+                // Ignora erro de imagem e segue com o texto
+            }
+        }
+
+        const categoriesList = SITE_CONFIG.categories.join(", ")
+        const citiesList = SITE_CONFIG.cities.join(", ")
+
+        const prompt = `Você é editor do "Portal do Sudoeste" (Poções e Sudoeste da Bahia).
+Transforme a legenda de post do Instagram abaixo em uma notícia completa no padrão do portal, sem inventar fatos, nomes ou números ausentes na legenda.
+
+- "title": manchete jornalística direta em português (sem emojis e sem caixa alta total).
+- "summary": resumo objetivo em 1 a 2 frases (máximo 200 caracteres).
+- "content": matéria bem estruturada em HTML limpo (<p> e <h2> se necessário), preservando 100% dos fatos da legenda.
+- "category": escolha exatamente uma entre: ${categoriesList}.
+- "city": escolha a cidade principal entre ${citiesList}, ou outra cidade baiana citada, ou "".
+- "tags": 3 a 5 palavras-chave separadas por vírgula.
+
+Legenda do Instagram:
+${caption.slice(0, 6000)}`
+
+        const aiRes = await fetch(
+            `https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent?key=${apiKey}`,
+            {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({
+                    contents: [{ parts: [{ text: prompt }] }],
+                    generationConfig: {
+                        responseMimeType: "application/json",
+                        temperature: 0.1,
+                        responseSchema: {
+                            type: "OBJECT",
+                            properties: {
+                                title: { type: "STRING" },
+                                summary: { type: "STRING" },
+                                content: { type: "STRING" },
+                                category: { type: "STRING" },
+                                city: { type: "STRING" },
+                                tags: { type: "STRING" },
+                            },
+                            required: ["title", "summary", "content", "category", "city", "tags"],
+                        },
+                    },
+                }),
+            }
+        )
+
+        if (!aiRes.ok) {
+            return { error: `Erro na IA (${aiRes.status}).` }
+        }
+
+        const aiJson = await aiRes.json()
+        const rawText = aiJson?.candidates?.[0]?.content?.parts?.[0]?.text
+        if (!rawText) {
+            return { error: "A IA não retornou resposta válida." }
+        }
+
+        const parsed = JSON.parse(rawText)
+        return {
+            success: true,
+            data: {
+                ...parsed,
+                imageUrl: storedImageUrl,
+            },
+        }
+    } catch (err: any) {
+        return { error: err.message || "Erro ao importar do Instagram." }
+    }
+}
+

@@ -2,9 +2,9 @@
 
 import * as React from "react"
 import { useRouter } from "next/navigation"
-import { ChevronUp, ImageIcon, X, CheckCircle, AlertCircle, Loader2, Sparkles } from "lucide-react"
+import { ChevronUp, ImageIcon, X, CheckCircle, AlertCircle, Loader2, Sparkles, Instagram } from "lucide-react"
 import { SITE_CONFIG } from "@/lib/constants"
-import { createPostAction, formatArticleWithAiAction } from "@/lib/actions/posts"
+import { createPostAction, formatArticleWithAiAction, importFromInstagramUrlAction } from "@/lib/actions/posts"
 import { ImageCropperModal } from "@/components/admin/ImageCropperModal"
 import { RichTextEditor } from "@/components/admin/RichTextEditor"
 import { useAdminDialog } from "@/components/admin/AdminDialogProvider"
@@ -26,7 +26,39 @@ export default function NewArticlePage() {
     const [category, setCategory] = React.useState(SITE_CONFIG.categories[0])
     const [city, setCity] = React.useState("")
     const [formattingAi, setFormattingAi] = React.useState(false)
+    const [instagramUrl, setInstagramUrl] = React.useState("")
+    const [importingIg, setImportingIg] = React.useState(false)
     const formRef = React.useRef<HTMLFormElement>(null)
+
+    async function handleImportInstagram() {
+        if (!instagramUrl.trim()) {
+            notify("Cole o link do post do Instagram primeiro.", "info")
+            return
+        }
+        setImportingIg(true)
+        try {
+            const res = await importFromInstagramUrlAction(instagramUrl)
+            if (res.error) {
+                notify(res.error, "error")
+            } else if (res.data) {
+                setTitle(res.data.title)
+                setSummary(res.data.summary)
+                setContent(res.data.content)
+                setTags(res.data.tags)
+                if (res.data.imageUrl) setImageUrl(res.data.imageUrl)
+                if (SITE_CONFIG.categories.includes(res.data.category)) {
+                    setCategory(res.data.category)
+                }
+                if (SITE_CONFIG.cities.includes(res.data.city)) {
+                    setCity(res.data.city)
+                }
+                notify("Post importado do Instagram com IA!", "success")
+                setInstagramUrl("")
+            }
+        } finally {
+            setImportingIg(false)
+        }
+    }
 
     async function handleFormatWithAi() {
         const raw = content.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim()
@@ -142,6 +174,29 @@ export default function NewArticlePage() {
                     {error}
                 </div>
             )}
+
+            {/* Importar direto de um link do Instagram */}
+            <div className="bg-white border border-[#c3c4c7] shadow-sm p-3 rounded-sm flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
+                <div className="flex items-center gap-2 flex-1">
+                    <Instagram className="w-4 h-4 text-[#E1306C] shrink-0" />
+                    <input
+                        type="url"
+                        value={instagramUrl}
+                        onChange={(e) => setInstagramUrl(e.target.value)}
+                        placeholder="Cole o link do post do Instagram (ex: https://www.instagram.com/p/...)"
+                        className="w-full text-[13px] px-2.5 py-1.5 border border-[#c3c4c7] rounded-sm outline-none focus:border-[#2271b1]"
+                    />
+                </div>
+                <button
+                    type="button"
+                    onClick={handleImportInstagram}
+                    disabled={importingIg}
+                    className="flex items-center justify-center gap-1.5 bg-gradient-to-r from-[#E1306C] to-[#C13584] text-white px-4 py-1.5 text-[13px] font-semibold rounded-sm hover:opacity-90 transition-opacity disabled:opacity-50 shrink-0"
+                >
+                    {importingIg ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Instagram className="w-3.5 h-3.5" />}
+                    {importingIg ? "Importando..." : "Puxar do Instagram (IA)"}
+                </button>
+            </div>
 
             <form ref={formRef} onSubmit={handleSubmit}>
                 <div className="flex flex-col lg:flex-row gap-5">
