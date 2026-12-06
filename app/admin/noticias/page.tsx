@@ -1,6 +1,8 @@
 import { getAdminArticles } from "@/lib/data/articles-db"
 import { MessageSquare, Search, ChevronLeft, ChevronRight } from "lucide-react"
 import { DeletePostButton } from "@/components/admin/DeletePostButton"
+import { PublishDraftButton } from "@/components/admin/PublishDraftButton"
+import { SyncNewsButton } from "@/components/admin/SyncNewsButton"
 import { format } from "date-fns"
 import { ptBR } from "date-fns/locale"
 import Link from "next/link"
@@ -35,6 +37,7 @@ export default async function AdminNoticiasPage({
                         <Link href="/admin/noticias/importar" className="text-[#2271b1] border border-[#2271b1] px-3 py-1.5 text-[13px] rounded-sm hover:bg-blue-50 transition-colors">
                             Importação Rápida
                         </Link>
+                        <SyncNewsButton />
                     </div>
                 </div>
 
@@ -122,6 +125,12 @@ export default async function AdminNoticiasPage({
                                             <Link href={`/admin/noticias/${article.id}/editar`} className="text-[#2271b1] hover:underline">
                                                 Editar
                                             </Link>
+                                            {article.title.startsWith("[RASCUNHO]") && (
+                                                <>
+                                                    {" | "}
+                                                    <PublishDraftButton articleId={article.id} />
+                                                </>
+                                            )}
                                             {" | "}
                                             <DeletePostButton articleId={article.id} articleTitle={article.title} />
                                             {" | "}

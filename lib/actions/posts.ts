@@ -5,6 +5,7 @@ import { slugify } from "@/lib/utils"
 import { revalidatePath } from "next/cache"
 import { redirect } from "next/navigation"
 import { isAdminAuthenticated } from "@/lib/auth"
+import { runRegionalNewsSync } from "@/lib/services/news-sync"
 
 export interface CreatePostData {
     title: string
@@ -242,6 +243,65 @@ export async function bulkImportAction(jsonString: string) {
 
     } catch (err: any) {
         return { error: "Erro ao processar JSON: " + err.message }
+    }
+}
+
+export async function publishDraftAction(id: string) {
+    if (!(await isAdminAuthenticated())) {
+        return { error: "Não autorizado." }
+    }
+
+    const numericId = parseInt(id, 10)
+    if (Number.isNaN(numericId)) {
+        return { error: "ID inválido." }
+    }
+
+    const admin = createAdminClient()
+    const { data: post, error: fetchError } = await admin
+        .from("posts")
+        .select("title, slug")
+        .eq("id", numericId)
+        .single()
+
+    if (fetchError || !post) {
+        return { error: "Post não encontrado." }
+    }
+
+    const cleanTitle = post.title.replace(/^\[RASCUNHO\]\s*/i, "").trim()
+
+    const { error: updateError } = await admin
+        .from("posts")
+        .update({
+            title: cleanTitle,
+            date: new Date().toISOString(),
+        })
+        .eq("id", numericId)
+
+    if (updateError) {
+        return { error: "Erro ao publicar rascunho: " + updateError.message }
+    }
+
+    revalidatePath("/")
+    revalidatePath("/noticias")
+    revalidatePath("/noticia/[slug]", "page")
+    revalidatePath("/admin/noticias")
+
+    return { success: true, slug: post.slug }
+}
+
+export async function triggerNewsSyncAction() {
+    if (!(await isAdminAuthenticated())) {
+        return { error: "Não autorizado." }
+    }
+
+    try {
+        const result = await runRegionalNewsSync({
+            maxItems: 4,
+            publishDirectly: false,
+        })
+        return { success: true, result }
+    } catch (err: any) {
+        return { error: err.message || "Erro ao sincronizar notícias." }
     }
 }
 

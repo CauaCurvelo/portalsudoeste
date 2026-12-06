@@ -1,0 +1,16 @@
+name: Coletor Automático de Notícias Regionais
+
+on:
+  schedule:
+    # Executa a cada 1 hora
+    - cron: '0 * * * *'
+  workflow_dispatch:
+
+jobs:
+  sync-news:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Disparar sincronização de notícias
+        run: |
+          curl -fsS -X POST "${{ secrets.SITE_URL }}/api/cron/sync-news?limit=4" \
+            -H "Authorization: Bearer ${{ secrets.CRON_SECRET }}"
