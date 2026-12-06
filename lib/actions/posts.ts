@@ -447,13 +447,25 @@ export async function importFromInstagramUrlAction(instagramUrl: string) {
         caption = caption.trim()
 
         // Salvar imagem no Supabase Storage para não expirar o link temporário do CDN do Instagram
+        // Prioriza /media/?size=l (vem em 1080px na proporção original, sem o crop quadrado do og:image)
         let storedImageUrl = ""
-        if (rawImg) {
-            const imgUrl = decodeHtmlEntities(rawImg)
+        const basePostUrl = cleanUrl.split("?")[0].replace(/\/$/, "")
+        const imageCandidates = [
+            `${basePostUrl}/media/?size=l`,
+            ...(rawImg ? [decodeHtmlEntities(rawImg)] : []),
+        ]
+
+        for (const candidateUrl of imageCandidates) {
+            if (storedImageUrl) break
             try {
-                const imgRes = await fetch(imgUrl, { signal: AbortSignal.timeout(6000) })
+                const imgRes = await fetch(candidateUrl, {
+                    redirect: "follow",
+                    headers: { "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/124.0.0.0 Safari/537.36" },
+                    signal: AbortSignal.timeout(7000),
+                })
                 if (imgRes.ok) {
-                    const contentType = imgRes.headers.get("content-type") || "image/jpeg"
+                    const contentType = imgRes.headers.get("content-type") || ""
+                    if (!contentType.startsWith("image/")) continue
                     const buffer = await imgRes.arrayBuffer()
                     if (buffer.byteLength > 0 && buffer.byteLength <= 4 * 1024 * 1024) {
                         const admin = createAdminClient()
@@ -468,7 +480,7 @@ export async function importFromInstagramUrlAction(instagramUrl: string) {
                     }
                 }
             } catch {
-                // Ignora erro de imagem e segue com o texto
+                // Tenta próximo candidato
             }
         }
 
