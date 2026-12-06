@@ -7,7 +7,6 @@ import { Article, getRelatedArticles } from "@/lib/data/articles-db"
 import { AdSpace } from "@/components/ui/AdSpace"
 import { NewsletterForm } from "@/components/forms/NewsletterForm"
 import { slugify } from "@/lib/utils"
-import DOMPurify from "isomorphic-dompurify"
 
 interface ArticleDetailProps {
     article: Article
@@ -49,6 +48,14 @@ function ShareBar({ title, slug }: { title: string; slug: string }) {
     )
 }
 
+function sanitizeArticleHtml(html: string): string {
+    return html
+        .replace(/<script\b[^<]*(?:(?!<\/script>)<[^<]*)*<\/script>/gi, '')
+        .replace(/<style\b[^<]*(?:(?!<\/style>)<[^<]*)*<\/style>/gi, '')
+        .replace(/\son[a-z]+\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]+)/gi, '')
+        .replace(/(href|src)\s*=\s*(["'])\s*javascript:[^"']*\2/gi, '$1=$2#$2')
+}
+
 function formatArticleContent(content: string): string {
     if (!content) return ''
     const hasBlockHtml = /<(p|div|br|h[1-6]|ul|ol|blockquote|table|figure)\b/i.test(content)
@@ -61,10 +68,7 @@ function formatArticleContent(content: string): string {
             .map(line => `<p>${line}</p>`)
             .join('\n')
 
-    return DOMPurify.sanitize(html, {
-        ADD_TAGS: ['iframe'],
-        ADD_ATTR: ['allow', 'allowfullscreen', 'frameborder', 'scrolling', 'target', 'rel'],
-    })
+    return sanitizeArticleHtml(html)
 }
 
 function extractExternalSource(content: string): { url: string; name: string } | null {
