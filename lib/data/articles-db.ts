@@ -188,6 +188,9 @@ export async function getTopViewsSum(): Promise<number> {
     const { data, error } = await supabase
         .from('posts')
         .select('views')
+        .gt('views', 0)
+        .order('views', { ascending: false })
+        .limit(1000)
     
     if (error || !data) return 0
     return data.reduce((acc, curr) => acc + (curr.views || 0), 0)
