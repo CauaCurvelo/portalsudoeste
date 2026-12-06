@@ -28,8 +28,10 @@ export function ClientLayoutWrapper({
         <>
             {nav}
             {ticker}
-            {header}
-            <main className="flex-grow">{children}</main>
+            <div className="relative flex-grow flex flex-col">
+                {header}
+                <main className="flex-grow">{children}</main>
+            </div>
             {footer}
         </>
     )

@@ -103,7 +103,7 @@ export async function ArticleDetail({ article }: ArticleDetailProps) {
                     </>
                 )}
 
-                <div className="relative z-10 portal-container pt-10 pb-14">
+                <div className="relative z-10 portal-container pt-24 sm:pt-28 md:pt-32 pb-14">
                     {/* Breadcrumb */}
                     <nav className="flex items-center gap-2 text-[11px] font-bold text-white/50 uppercase tracking-widest mb-8">
                         <Link href="/" className="hover:text-white transition-colors flex items-center gap-1.5">
