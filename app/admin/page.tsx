@@ -22,12 +22,12 @@ function StatCard({ icon: Icon, label, value, href, color }: {
     icon: any; label: string; value: string | number; href: string; color: string
 }) {
     return (
-        <Link href={href} className="bg-white border border-[#c3c4c7] shadow-sm p-3.5 sm:p-5 flex items-center gap-3 sm:gap-4 hover:shadow-md transition-shadow group overflow-hidden">
-            <div className={`w-10 h-10 sm:w-12 sm:h-12 rounded-sm flex items-center justify-center shrink-0 ${color}`}>
-                <Icon className="w-5 h-5 sm:w-6 sm:h-6 text-white" />
+        <Link href={href} className="bg-white border border-[#c3c4c7] shadow-sm p-3.5 sm:p-5 flex flex-col sm:flex-row sm:items-center gap-2.5 sm:gap-4 hover:shadow-md transition-shadow group">
+            <div className={`w-9 h-9 sm:w-12 sm:h-12 rounded-sm flex items-center justify-center shrink-0 ${color}`}>
+                <Icon className="w-4 h-4 sm:w-6 sm:h-6 text-white" />
             </div>
             <div className="min-w-0">
-                <p className="text-xl sm:text-2xl lg:text-3xl font-bold text-[#1d2327] leading-none truncate">{value}</p>
+                <p className="text-2xl lg:text-3xl font-bold text-[#1d2327] leading-none">{value}</p>
                 <p className="text-[12px] sm:text-[13px] text-[#646970] mt-1 group-hover:text-[#2271b1] transition-colors leading-tight">{label}</p>
             </div>
         </Link>
