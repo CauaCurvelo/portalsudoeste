@@ -288,15 +288,15 @@ async function rewriteWithGemini(
     const citiesList = SITE_CONFIG.cities.join(", ")
 
     const recentContext = recentTitles
-        .slice(0, 20)
-        .map((t, i) => `${i + 1}. ${t.replace(/^\[RASCUNHO\]\s*/i, "")}`)
+        .slice(0, 40)
+        .map((t, i) => `${i + 1}. ${t}`)
         .join("\n")
 
     const prompt = `Você é editor-chefe do portal "Portal do Sudoeste" (Poções, Vitória da Conquista e Sudoeste da Bahia).
 
-Analise a notícia coletada abaixo e compare com as manchetes já existentes no portal.
+Analise a notícia coletada abaixo e compare com as manchetes JÁ PUBLICADAS no portal.
 
-Manchetes já existentes no portal (NÃO repita o mesmo fato/assunto):
+Manchetes JÁ PUBLICADAS no portal (se tratar do MESMO fato/ocorrência de qualquer uma abaixo, marque "duplicate": true):
 ${recentContext}
 
 Regras:
@@ -405,16 +405,24 @@ export async function runRegionalNewsSync(options?: {
         items: [],
     }
 
-    // 1. Buscar títulos recentes para deduplicação léxica e semântica
-    const { data: recentPosts } = await supabase
-        .from("posts")
-        .select("id, title")
-        .order("id", { ascending: false })
-        .limit(150)
+    // 1. Buscar último ID e as últimas 200 notícias JÁ PUBLICADAS (rascunhos não bloqueiam nova coleta)
+    const [{ data: latestRow }, { data: publishedPosts }] = await Promise.all([
+        supabase
+            .from("posts")
+            .select("id")
+            .order("id", { ascending: false })
+            .limit(1),
+        supabase
+            .from("posts")
+            .select("title")
+            .not("title", "ilike", "[RASCUNHO]%")
+            .order("date", { ascending: false })
+            .limit(200),
+    ])
 
-    const recentTitles = (recentPosts || []).map((p) => p.title || "")
-    const existingTitleSets = recentTitles.map((t) => normalizeWords(t))
-    let currentId = recentPosts && recentPosts.length > 0 ? recentPosts[0].id : 0
+    const publishedTitles = (publishedPosts || []).map((p) => p.title || "")
+    const existingTitleSets = publishedTitles.map((t) => normalizeWords(t))
+    let currentId = latestRow && latestRow.length > 0 ? latestRow[0].id : 0
 
     // 2. Coletar itens em paralelo de todos os feeds regionais diretos
     const feedResults = await Promise.all(
@@ -464,7 +472,7 @@ export async function runRegionalNewsSync(options?: {
                 continue
             }
 
-            const ai = await rewriteWithGemini(item, details.text, recentTitles)
+            const ai = await rewriteWithGemini(item, details.text, publishedTitles)
 
             if (!ai || !ai.relevant || ai.duplicate) {
                 result.skipped++
@@ -509,8 +517,10 @@ export async function runRegionalNewsSync(options?: {
                 continue
             }
 
-            recentTitles.unshift(ai.title)
-            existingTitleSets.push(normalizeWords(ai.title))
+            if (publishDirectly) {
+                publishedTitles.unshift(ai.title)
+                existingTitleSets.push(normalizeWords(ai.title))
+            }
             result.added++
             result.items.push({
                 id: currentId,
