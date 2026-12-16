@@ -335,6 +335,7 @@ Regras:
 5. "content": reescreva a matéria em HTML limpo usando apenas <p> (e <h2> se tiver mais de 4 parágrafos), seguindo ESTAS REGRAS RÍGIDAS DE FIDELIDADE:
    - Divida em 2 a 5 parágrafos proporcionais aos fatos do texto original (sem encher linguiça se a nota original for curta).
    - PRESERVE OBRIGATORIAMENTE todos os nomes próprios, ruas, bairros, siglas e órgãos citados no original (ex: 7º BBM, 77ª CIPM, DPT, IML, Samu, prefeituras, delegacias, etc.).
+   - ATRIBUIÇÃO JORNALÍSTICA (MUITO IMPORTANTE): Sempre que a matéria tratar de reclamações, denúncias, acidentes ou falhas atribuídas a órgãos públicos ou empresas (como Embasa, Coelba, Prefeituras, concessionárias, etc.) sem nota oficial da própria empresa no texto, use termos de atribuição como "segundo informações divulgadas pelo ${item.source}", "conforme relatos" ou "teria causado", evitando afirmar categoricamente em nome do Portal do Sudoeste.
    - PROIBIDO inventar ou supor órgãos, serviços de socorro (como Samu, Bombeiros ou Polícia se não estiverem escritos no original), adjetivos dramáticos ou fatos ausentes no texto.
    - NÃO inclua o crédito da fonte dentro do campo content (o sistema adicionará automaticamente ao final).
 6. "category": escolha exatamente uma entre: ${categoriesList}.
