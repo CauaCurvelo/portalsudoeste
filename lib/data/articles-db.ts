@@ -81,6 +81,32 @@ export const getMostReadArticles = cache(async (limit = 5): Promise<Article[]> =
     return data.map(toArticle)
 })
 
+export const getTrendingArticles = cache(async (limit = 4, daysWindow = 14): Promise<Article[]> => {
+    const now = new Date()
+    const since = new Date(now.getTime() - daysWindow * 24 * 60 * 60 * 1000).toISOString()
+
+    const { data, error } = await supabase
+        .from('posts')
+        .select('*')
+        .not('title', 'ilike', '[RASCUNHO]%')
+        .gte('date', since)
+        .lte('date', now.toISOString())
+        .order('views', { ascending: false })
+        .order('date', { ascending: false })
+        .limit(limit)
+
+    const recentTrending = (!error && data ? data : []).map(toArticle)
+    if (recentTrending.length >= limit) {
+        return recentTrending
+    }
+
+    // Fallback: completa com as mais recentes caso haja poucas matérias na janela
+    const latest = await getLatestArticles(limit + recentTrending.length)
+    const existingIds = new Set(recentTrending.map((a) => a.id))
+    const extras = latest.filter((a) => !existingIds.has(a.id)).slice(0, limit - recentTrending.length)
+    return [...recentTrending, ...extras]
+})
+
 export const getArticleBySlug = cache(async (slug: string): Promise<Article | null> => {
     const { data, error } = await supabase
         .from('posts')

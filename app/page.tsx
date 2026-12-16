@@ -1,6 +1,6 @@
 import {
     getArticlesByCity,
-    getMostReadArticles,
+    getTrendingArticles,
 } from "@/lib/data/articles-db"
 import { HeroCarousel } from "@/components/home/HeroCarousel"
 import { Sidebar } from "@/components/home/Sidebar"
@@ -35,7 +35,7 @@ export const revalidate = 60
 export default async function Home() {
     // Busca paralela ao Supabase — cada seção com sua consulta específica
     const [trending, cityArticles] = await Promise.all([
-        getMostReadArticles(4),
+        getTrendingArticles(4, 14),
         getArticlesByCity("Poções", 3),
     ])
 
