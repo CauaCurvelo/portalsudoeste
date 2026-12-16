@@ -1,5 +1,5 @@
 import Link from "next/link"
-import { Play, Eye } from "lucide-react"
+import { Play } from "lucide-react"
 import { getArticlesWithVideo, getLatestArticles } from "@/lib/data/articles-db"
 import { SafeImage } from "@/components/ui/SafeImage"
 
@@ -63,8 +63,8 @@ export async function VideosSection() {
                             <h3 className="text-lg font-serif font-bold text-white group-hover:text-brand-red transition-colors line-clamp-2 leading-snug">
                                 {featured.title}
                             </h3>
-                            <p className="text-[10px] font-bold uppercase tracking-widest text-white/65 mt-2 flex items-center gap-1.5">
-                                <Eye className="w-3 h-3" /> {featured.views ? `${featured.views} visualizações` : (featuredIsVideo ? "Novo vídeo" : "Destaque")}
+                            <p className="text-[10px] font-bold uppercase tracking-widest text-white/65 mt-2">
+                                {featuredIsVideo ? "Vídeo em destaque" : featured.category}
                             </p>
                         </Link>
                     </div>
@@ -96,8 +96,8 @@ export async function VideosSection() {
                                         <h4 className="text-sm font-bold text-white/90 group-hover:text-white transition-colors line-clamp-2 leading-snug">
                                             {video.title}
                                         </h4>
-                                        <span className="text-[9px] font-black uppercase tracking-wider text-white/60 flex items-center gap-1">
-                                            <Eye className="w-2.5 h-2.5" /> {video.views ? `${video.views} views` : (isVideo ? "Novo vídeo" : "Notícia")}
+                                        <span className="text-[9px] font-black uppercase tracking-wider text-white/60">
+                                            {isVideo ? "Vídeo" : video.category}
                                         </span>
                                     </div>
                                 </Link>

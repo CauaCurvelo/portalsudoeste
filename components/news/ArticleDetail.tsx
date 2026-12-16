@@ -2,7 +2,7 @@ import { format } from "date-fns"
 import { ptBR } from "date-fns/locale"
 import Image from "next/image"
 import Link from "next/link"
-import { Facebook, Twitter, MessageCircle, Calendar, Clock, User, ArrowLeft, Tag, Eye } from "lucide-react"
+import { Facebook, Twitter, MessageCircle, Calendar, Clock, User, ArrowLeft, Tag } from "lucide-react"
 import { Article, getRelatedArticles } from "@/lib/data/articles-db"
 import { AdSpace } from "@/components/ui/AdSpace"
 import { NewsletterForm } from "@/components/forms/NewsletterForm"
@@ -154,12 +154,6 @@ export async function ArticleDetail({ article }: ArticleDetailProps) {
                             <Clock className="w-3.5 h-3.5" />
                             {readingTime} min de leitura
                         </span>
-                        {article.views > 0 && (
-                            <span className="flex items-center gap-1.5">
-                                <Eye className="w-3.5 h-3.5" />
-                                {article.views.toLocaleString('pt-BR')} visualizações
-                            </span>
-                        )}
                     </div>
                 </div>
             </div>
