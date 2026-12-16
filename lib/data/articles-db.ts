@@ -1,4 +1,4 @@
-import { supabase } from '@/lib/supabase'
+import { supabase, createAdminClient } from '@/lib/supabase'
 import { cache } from 'react'
 
 // ─── Tipagem ──────────────────────────────────────────────────────────────────
@@ -269,5 +269,25 @@ export async function getAdminArticles({
 
 // ─── Incrementar visualizações ────────────────────────────────────────────────
 export async function incrementViews(id: string) {
-    await supabase.rpc('increment_views', { post_id: parseInt(id) })
+    const numericId = parseInt(id, 10)
+    if (Number.isNaN(numericId)) return
+
+    const admin = createAdminClient()
+    const { error: rpcError } = await admin.rpc('increment_views', { post_id: numericId })
+
+    if (rpcError) {
+        // Fallback caso a função SQL increment_views não exista no Supabase
+        const { data } = await admin
+            .from('posts')
+            .select('views')
+            .eq('id', numericId)
+            .single()
+
+        if (data) {
+            await admin
+                .from('posts')
+                .update({ views: (data.views || 0) + 1 })
+                .eq('id', numericId)
+        }
+    }
 }
