@@ -185,6 +185,11 @@ export async function getPublishedTodayCount(): Promise<number> {
 }
 
 export async function getTopViewsSum(): Promise<number> {
+    const { data: rpcTotal, error: rpcError } = await supabase.rpc('get_total_views')
+    if (!rpcError && typeof rpcTotal === 'number') {
+        return rpcTotal
+    }
+
     const { data, error } = await supabase
         .from('posts')
         .select('views')
